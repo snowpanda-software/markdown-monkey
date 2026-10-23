@@ -1,0 +1,164 @@
+import type { Editor } from '@tiptap/core';
+
+interface ButtonSpec {
+  label: string;
+  title: string;
+  className?: string;
+  run: (editor: Editor) => void;
+  isActive?: (editor: Editor) => boolean;
+  isEnabled?: (editor: Editor) => boolean;
+}
+
+const isMac = navigator.platform.toUpperCase().includes('MAC');
+const mod = isMac ? '⌘' : 'Ctrl+';
+
+const groups: ButtonSpec[][] = [
+  [
+    { label: '↶', title: `Undo (${mod}Z)`, run: (e) => e.chain().focus().undo().run(), isEnabled: (e) => e.can().undo() },
+    { label: '↷', title: `Redo (${mod}Shift+Z)`, run: (e) => e.chain().focus().redo().run(), isEnabled: (e) => e.can().redo() },
+  ],
+  [
+    { label: 'B', title: `Bold (${mod}B)`, className: 'fmt-bold', run: (e) => e.chain().focus().toggleBold().run(), isActive: (e) => e.isActive('bold') },
+    { label: 'I', title: `Italic (${mod}I)`, className: 'fmt-italic', run: (e) => e.chain().focus().toggleItalic().run(), isActive: (e) => e.isActive('italic') },
+    { label: 'U', title: `Underline (${mod}U)`, className: 'fmt-underline', run: (e) => e.chain().focus().toggleUnderline().run(), isActive: (e) => e.isActive('underline') },
+    { label: 'S', title: `Strikethrough (${mod}Shift+S)`, className: 'fmt-strike', run: (e) => e.chain().focus().toggleStrike().run(), isActive: (e) => e.isActive('strike') },
+    { label: '</>', title: `Inline code (${mod}E)`, className: 'fmt-code', run: (e) => e.chain().focus().toggleCode().run(), isActive: (e) => e.isActive('code') },
+  ],
+  [
+    { label: '• List', title: 'Bulleted list', run: (e) => e.chain().focus().toggleBulletList().run(), isActive: (e) => e.isActive('bulletList') },
+    { label: '1. List', title: 'Numbered list', run: (e) => e.chain().focus().toggleOrderedList().run(), isActive: (e) => e.isActive('orderedList') },
+    { label: '☑ Tasks', title: 'Task list', run: (e) => e.chain().focus().toggleTaskList().run(), isActive: (e) => e.isActive('taskList') },
+  ],
+  [
+    { label: '❝', title: 'Quote', run: (e) => e.chain().focus().toggleBlockquote().run(), isActive: (e) => e.isActive('blockquote') },
+    { label: '{ }', title: 'Code block', run: (e) => e.chain().focus().toggleCodeBlock().run(), isActive: (e) => e.isActive('codeBlock') },
+    { label: '―', title: 'Horizontal rule', run: (e) => e.chain().focus().setHorizontalRule().run() },
+  ],
+];
+
+export function buildToolbar(root: HTMLElement, editor: Editor): void {
+  const refreshers: Array<() => void> = [];
+
+  // Block type selector: paragraph or heading level 1–6.
+  const select = document.createElement('select');
+  select.title = 'Text style';
+  select.setAttribute('aria-label', 'Text style');
+  select.append(new Option('Paragraph', '0'));
+  for (let level = 1; level <= 6; level++) {
+    select.append(new Option(`Heading ${level}`, String(level)));
+  }
+  select.addEventListener('change', () => {
+    const level = Number(select.value);
+    if (level === 0) {
+      editor.chain().focus().setParagraph().run();
+    } else {
+      editor.chain().focus().setHeading({ level: level as 1 | 2 | 3 | 4 | 5 | 6 }).run();
+    }
+  });
+  refreshers.push(() => {
+    const heading = [1, 2, 3, 4, 5, 6].find((level) => editor.isActive('heading', { level }));
+    select.value = String(heading ?? 0);
+  });
+  root.append(group(select));
+
+  for (const specs of groups) {
+    root.append(group(...specs.map((spec) => {
+      const button = makeButton(spec.label, spec.title, spec.className, () => spec.run(editor));
+      refreshers.push(() => {
+        button.classList.toggle('is-active', spec.isActive?.(editor) ?? false);
+        button.setAttribute('aria-pressed', String(spec.isActive?.(editor) ?? false));
+        button.disabled = spec.isEnabled ? !spec.isEnabled(editor) : false;
+      });
+      return button;
+    })));
+  }
+
+  root.append(group(...buildLinkControls(editor, refreshers)));
+
+  const refresh = () => refreshers.forEach((fn) => fn());
+  editor.on('selectionUpdate', refresh);
+  editor.on('transaction', refresh);
+  refresh();
+}
+
+/** Link button plus an inline URL field (window.prompt is not available in webviews). */
+function buildLinkControls(editor: Editor, refreshers: Array<() => void>): HTMLElement[] {
+  const form = document.createElement('form');
+  form.className = 'link-form';
+  form.hidden = true;
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.placeholder = 'https://example.com';
+  input.setAttribute('aria-label', 'Link URL');
+  const apply = makeButton('Apply', 'Apply link');
+  apply.type = 'submit';
+  const remove = makeButton('Remove', 'Remove link', undefined, () => {
+    editor.chain().focus().extendMarkRange('link').unsetLink().run();
+    form.hidden = true;
+  });
+  form.append(input, apply, remove);
+
+  const toggle = makeButton('🔗', `Link (${mod}K)`, undefined, () => openForm());
+
+  const openForm = () => {
+    input.value = editor.getAttributes('link').href ?? '';
+    remove.hidden = !editor.isActive('link');
+    form.hidden = false;
+    input.focus();
+    input.select();
+  };
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const href = input.value.trim();
+    const chain = editor.chain().focus().extendMarkRange('link');
+    if (!href) {
+      chain.unsetLink().run();
+    } else if (editor.state.selection.empty && !editor.isActive('link')) {
+      chain.insertContent({ type: 'text', text: href, marks: [{ type: 'link', attrs: { href } }] }).run();
+    } else {
+      chain.setLink({ href }).run();
+    }
+    form.hidden = true;
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      form.hidden = true;
+      editor.commands.focus();
+    }
+  });
+
+  editor.view.dom.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      openForm();
+    }
+  });
+
+  refreshers.push(() => toggle.classList.toggle('is-active', editor.isActive('link')));
+  return [toggle, form];
+}
+
+function makeButton(label: string, title: string, className?: string, onClick?: () => void): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = label;
+  button.title = title;
+  button.setAttribute('aria-label', title);
+  if (className) {
+    button.classList.add(className);
+  }
+  if (onClick) {
+    // mousedown keeps the editor selection while clicking toolbar buttons.
+    button.addEventListener('mousedown', (e) => e.preventDefault());
+    button.addEventListener('click', onClick);
+  }
+  return button;
+}
+
+function group(...children: HTMLElement[]): HTMLElement {
+  const el = document.createElement('div');
+  el.className = 'toolbar-group';
+  el.append(...children);
+  return el;
+}

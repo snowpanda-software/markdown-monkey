@@ -1,0 +1,75 @@
+# VsMarkdown
+
+A simple WYSIWYG markdown editor for Visual Studio Code. Open any `.md` file and
+edit it as formatted text, with a toolbar for the common options. The file on
+disk stays plain markdown.
+
+## Features
+
+- **Text style**: paragraph or heading level 1–6
+- **Bold**, *italic*, <u>underline</u>, ~~strikethrough~~, `inline code`
+- Bulleted, numbered and task lists
+- Quotes, code blocks and horizontal rules
+- Links (toolbar or `Ctrl/Cmd+K`; `Ctrl/Cmd+click` opens a link)
+- Undo / redo
+- Uses your VS Code theme colors and fonts
+- Two-way sync: changes from other editors, git, etc. show up live
+
+### Keyboard shortcuts
+
+| Action | Shortcut |
+| --- | --- |
+| Bold / Italic / Underline | `Ctrl/Cmd+B` / `I` / `U` |
+| Strikethrough | `Ctrl/Cmd+Shift+S` |
+| Inline code | `Ctrl/Cmd+E` |
+| Heading 1–6 | `Ctrl/Cmd+Alt+1`…`6` |
+| Paragraph | `Ctrl/Cmd+Alt+0` |
+| Link | `Ctrl/Cmd+K` |
+
+Markdown shortcuts also work while typing, e.g. `# ` for a heading, `- ` for a
+list, `> ` for a quote and ` ``` ` for a code block.
+
+### A note on underline
+
+Markdown has no underline syntax. VsMarkdown stores underlined text as inline
+HTML, `<u>text</u>`, which GitHub, the VS Code preview and most renderers
+display as underlined.
+
+## Usage
+
+- Click the **Open in WYSIWYG Editor** button in the title bar of a markdown file,
+  or right-click a `.md` file in the Explorer, or run *VsMarkdown: Open in WYSIWYG Editor*.
+- *Reopen Editor With…* → *VsMarkdown WYSIWYG* also works. To make it the default
+  for markdown files, choose *Configure default editor for '*.md'…* in that picker.
+- Use the **Open Markdown Source** button to switch back to the plain text view.
+
+## Development
+
+```sh
+npm install
+npm run build       # bundle extension + webview into dist/
+npm run watch       # rebuild on change
+npm run typecheck
+npm test            # headless browser tests for the editor webview
+npm run package     # produce vsmarkdown-<version>.vsix
+```
+
+Press `F5` in VS Code to launch an Extension Development Host.
+Install a packaged build with *Extensions: Install from VSIX…*.
+
+### How it works
+
+- `src/markdownEditorProvider.ts` registers a `CustomTextEditorProvider` for
+  `*.md` / `*.markdown`. The `TextDocument` is the source of truth, so save,
+  dirty state, hot exit and git all behave like the normal text editor.
+- `webview/` is the editor UI, built on [Tiptap](https://tiptap.dev) with
+  [tiptap-markdown](https://github.com/aguingand/tiptap-markdown) for parsing and
+  serializing markdown. Edits are sent back to the extension as markdown
+  (debounced) and applied to the document.
+
+### Known limitations
+
+- Opening a file does not change it, but the first edit re-serializes the
+  whole file, so unusual formatting (e.g. `*` list markers, `Setext` headings)
+  is normalized to the editor's style.
+- Tables and relative image paths are not supported yet.
