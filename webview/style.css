@@ -154,3 +154,44 @@ html, body {
 .markdown-body ul[data-type="taskList"] li > div { flex: 1; }
 .markdown-body ul[data-type="taskList"] li > div > p { margin: 0; }
 .markdown-body li > p { margin: 0; }
+
+/* Collapsible sections (<details>) */
+.markdown-body .details {
+  display: flex;
+  gap: 0.25em;
+  margin: 0 0 1em;
+  padding: 0.4em 0.75em;
+  border: 1px solid var(--toolbar-border);
+  border-radius: 6px;
+}
+.markdown-body .details > button {
+  flex-shrink: 0;
+  width: 1.5em;
+  height: 1.6em;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.markdown-body .details > button::before { content: '▸'; }
+.markdown-body .details.is-open > button::before { content: '▾'; }
+.markdown-body .details > div { flex: 1; min-width: 0; }
+.markdown-body .details summary {
+  display: block;
+  font-weight: 600;
+  list-style: none;
+}
+.markdown-body .details summary::-webkit-details-marker { display: none; }
+/* Placeholder for a new section's empty title. */
+.markdown-body .details summary:has(> br.ProseMirror-trailingBreak:only-child)::before {
+  content: 'Section title';
+  float: left;
+  height: 0;
+  opacity: 0.5;
+  pointer-events: none;
+}
+.markdown-body .details [data-type="detailsContent"] { margin-top: 0.5em; }
+.markdown-body .details [data-type="detailsContent"][hidden] { display: none; }
+.markdown-body .details [data-type="detailsContent"] > :last-child { margin-bottom: 0; }
