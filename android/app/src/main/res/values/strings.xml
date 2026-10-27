@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VsMarkdown</string>
+    <string name="untitled">Untitled.md</string>
+    <string name="action_new">New</string>
+    <string name="action_open">Open…</string>
+    <string name="action_save">Save</string>
+    <string name="action_save_as">Save as…</string>
+    <string name="action_export_pdf">Export as PDF…</string>
+    <string name="unsaved_title">Save changes to %1$s?</string>
+    <string name="unsaved_message">Your changes will be lost if you don\'t save them.</string>
+    <string name="dont_save">Don\'t save</string>
+    <string name="cancel">Cancel</string>
+    <string name="saved">Saved %1$s</string>
+    <string name="open_failed">Couldn\'t open the file: %1$s</string>
+    <string name="save_failed">Couldn\'t save the file: %1$s</string>
+    <string name="no_app_for_link">No app can open this link</string>
+</resources>

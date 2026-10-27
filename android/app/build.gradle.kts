@@ -1,0 +1,80 @@
+import javax.inject.Inject
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    namespace = "com.lucschulz.vsmarkdown"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.lucschulz.vsmarkdown"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+}
+
+dependencies {
+    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.activity:activity-ktx:1.9.3")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.webkit:webkit:1.12.1")
+    implementation("com.google.android.material:material:1.12.0")
+}
+
+// The editor page is the extension's Tiptap editor, bundled from ../webview and
+// web/ by esbuild. Needs Node.js and `npm ci` in the repository root.
+abstract class BuildEditorAssets @Inject constructor(private val execOps: ExecOperations) : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sources: ConfigurableFileCollection
+
+    @get:Internal
+    abstract val repoRoot: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun bundle() {
+        val npm = if (System.getProperty("os.name").startsWith("Windows")) "npm.cmd" else "npm"
+        val out = outputDir.get().dir("editor").asFile
+        execOps.exec {
+            workingDir = repoRoot.get().asFile
+            commandLine(npm, "run", "build:android-web", "--", out.absolutePath)
+        }
+    }
+}
+
+val buildEditorAssets = tasks.register<BuildEditorAssets>("buildEditorAssets") {
+    description = "Bundles the shared markdown editor into the app's assets."
+    val root = rootDir.parentFile
+    repoRoot.set(root)
+    sources.from(root.resolve("webview"), rootDir.resolve("web"), root.resolve("package-lock.json"))
+    outputDir.set(layout.buildDirectory.dir("generated/editorAssets"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(buildEditorAssets, BuildEditorAssets::outputDir)
+    }
+}
