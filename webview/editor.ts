@@ -1,0 +1,57 @@
+import { Editor, Extension } from '@tiptap/core';
+import StarterKit from '@tiptap/starter-kit';
+import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { Markdown } from 'tiptap-markdown';
+
+// Editor setup shared by the VS Code webview and the Android app.
+
+// tiptap-markdown only tracks "tight" (no blank lines between items) for bullet
+// and ordered lists; give task lists the same attribute so they round-trip.
+const TightTaskLists = Extension.create({
+  name: 'tightTaskLists',
+  addGlobalAttributes: () => [{
+    types: ['taskList'],
+    attributes: {
+      tight: {
+        default: true,
+        parseHTML: (element) => element.getAttribute('data-tight') === 'true' || !element.querySelector('p'),
+        renderHTML: (attributes) => ({ 'data-tight': attributes.tight ? 'true' : null }),
+      },
+    },
+  }],
+});
+
+export function createEditor(element: HTMLElement, onUpdate: () => void): Editor {
+  return new Editor({
+    element,
+    extensions: [
+      StarterKit.configure({
+        heading: { levels: [1, 2, 3, 4, 5, 6] },
+        link: { openOnClick: false, autolink: true },
+      }),
+      TaskList,
+      TaskItem.configure({ nested: true }),
+      TightTaskLists,
+      Markdown.configure({
+        // Markdown has no underline syntax, so underline is stored as <u>…</u>.
+        html: true,
+        tightLists: true,
+        bulletListMarker: '-',
+        linkify: true,
+        transformPastedText: true,
+      }),
+    ],
+    editorProps: {
+      attributes: { class: 'markdown-body', spellcheck: 'true' },
+    },
+    onUpdate,
+  });
+}
+
+export function getMarkdown(editor: Editor): string {
+  return (editor.storage as any).markdown.getMarkdown();
+}
+
+export function ensureTrailingNewline(text: string): string {
+  return text.length === 0 || text.endsWith('\n') ? text : text + '\n';
+}

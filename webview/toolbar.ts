@@ -9,6 +9,11 @@ interface ButtonSpec {
   isEnabled?: (editor: Editor) => boolean;
 }
 
+export interface ToolbarOptions {
+  /** Adds an "Open" button to the link form, for hosts without Ctrl/Cmd+click. */
+  onOpenLink?: (href: string) => void;
+}
+
 const isMac = navigator.platform.toUpperCase().includes('MAC');
 const mod = isMac ? '⌘' : 'Ctrl+';
 
@@ -36,7 +41,7 @@ const groups: ButtonSpec[][] = [
   ],
 ];
 
-export function buildToolbar(root: HTMLElement, editor: Editor): void {
+export function buildToolbar(root: HTMLElement, editor: Editor, options: ToolbarOptions = {}): void {
   const refreshers: Array<() => void> = [];
 
   // Block type selector: paragraph or heading level 1–6.
@@ -73,7 +78,7 @@ export function buildToolbar(root: HTMLElement, editor: Editor): void {
     })));
   }
 
-  root.append(group(...buildLinkControls(editor, refreshers)));
+  root.append(group(...buildLinkControls(editor, refreshers, options)));
 
   const refresh = () => refreshers.forEach((fn) => fn());
   editor.on('selectionUpdate', refresh);
@@ -82,7 +87,7 @@ export function buildToolbar(root: HTMLElement, editor: Editor): void {
 }
 
 /** Link button plus an inline URL field (window.prompt is not available in webviews). */
-function buildLinkControls(editor: Editor, refreshers: Array<() => void>): HTMLElement[] {
+function buildLinkControls(editor: Editor, refreshers: Array<() => void>, options: ToolbarOptions): HTMLElement[] {
   const form = document.createElement('form');
   form.className = 'link-form';
   form.hidden = true;
@@ -97,12 +102,25 @@ function buildLinkControls(editor: Editor, refreshers: Array<() => void>): HTMLE
     form.hidden = true;
   });
   form.append(input, apply, remove);
+  const onOpenLink = options.onOpenLink;
+  const open = onOpenLink && makeButton('Open', 'Open link', undefined, () => {
+    const href = input.value.trim();
+    if (href) {
+      onOpenLink(href);
+    }
+  });
+  if (open) {
+    form.append(open);
+  }
 
   const toggle = makeButton('🔗', `Link (${mod}K)`, undefined, () => openForm());
 
   const openForm = () => {
     input.value = editor.getAttributes('link').href ?? '';
     remove.hidden = !editor.isActive('link');
+    if (open) {
+      open.hidden = !editor.isActive('link');
+    }
     form.hidden = false;
     input.focus();
     input.select();

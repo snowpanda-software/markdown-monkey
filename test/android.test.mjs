@@ -1,0 +1,150 @@
+// Loads the Android app's editor page in headless Chromium with a fake
+// VsMarkdownAndroid bridge, at phone size. Run `npm run build:android-web` first.
+import { chromium } from 'playwright-core';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { dirname, extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const assets = join(root, 'android/app/build/generated/editorAssets/editor');
+const outDir = join(root, 'test-results');
+mkdirSync(outDir, { recursive: true });
+
+// Served over http, like the app's WebViewAssetLoader, so the page's CSP applies.
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const server = createServer((req, res) => {
+  const file = join(assets, new URL(req.url, 'http://x').pathname);
+  if (!file.startsWith(assets) || !existsSync(file)) {
+    res.writeHead(404).end();
+    return;
+  }
+  res.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream' });
+  res.end(readFileSync(file));
+});
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const url = `http://127.0.0.1:${server.address().port}/index.html`;
+
+const sample = `# Shopping
+
+Some **bold**, *italic*, <u>underlined</u> and ~~struck~~ text with \`code\`.
+
+- [ ] milk
+- [x] eggs
+
+> A quote
+
+[A link](https://example.com)
+`;
+
+const executablePath = ['/opt/pw-browsers/chromium-1243/chrome-linux/chrome', '/opt/pw-browsers/chromium']
+  .find((p) => existsSync(p));
+const browser = await chromium.launch(executablePath ? { executablePath } : {});
+const page = await browser.newPage({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, hasTouch: true });
+const errors = [];
+page.on('pageerror', (e) => errors.push(e));
+page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+await page.addInitScript(() => {
+  window.calls = [];
+  window.VsMarkdownAndroid = {
+    onReady: () => window.calls.push(['ready']),
+    onChange: (markdown, dirty) => window.calls.push(['change', markdown, dirty]),
+    openLink: (href) => window.calls.push(['openLink', href]),
+  };
+});
+await page.goto(url);
+
+const lastChange = () => page.evaluate(() => window.calls.filter((c) => c[0] === 'change').at(-1));
+const load = (text, keepDirty) => page.evaluate(([t, k]) => window.vsmarkdown.load(t, k), [text, keepDirty]);
+
+let failures = 0;
+async function test(name, fn) {
+  try {
+    await fn();
+    console.log(`ok   ${name}`);
+  } catch (e) {
+    failures++;
+    console.log(`FAIL ${name}\n${e.message}`);
+  }
+}
+
+await test('calls onReady once the editor is up', async () => {
+  assert.deepEqual(await page.evaluate(() => window.calls[0]), ['ready']);
+});
+
+await test('load renders the document and reports it as saved', async () => {
+  await load(sample);
+  assert.equal(await page.textContent('#editor h1'), 'Shopping');
+  assert.deepEqual(await lastChange(), ['change', sample, false]);
+});
+
+await page.screenshot({ path: join(outDir, 'android-editor.png') });
+
+await test('the toolbar stays one row on a phone', async () => {
+  const height = await page.evaluate(() => document.getElementById('toolbar').getBoundingClientRect().height);
+  assert.ok(height < 70, `toolbar is ${height}px tall`);
+});
+
+await test('typing reports the document as dirty', async () => {
+  await page.click('#editor h1');
+  await page.keyboard.press('End');
+  await page.keyboard.type(' list');
+  await page.waitForTimeout(400);
+  const [, markdown, dirty] = await lastChange();
+  assert.match(markdown, /^# Shopping list\n/);
+  assert.equal(dirty, true);
+});
+
+await test('markSaved clears dirty', async () => {
+  await page.evaluate(() => window.vsmarkdown.markSaved(window.vsmarkdown.getMarkdown()));
+  assert.equal((await lastChange())[2], false);
+});
+
+await test('undo cannot step back into a previously loaded document', async () => {
+  await load('# Second\n');
+  await page.click('#editor h1');
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  assert.equal(await page.textContent('#editor h1'), 'Second');
+});
+
+await test('a restored draft with keepDirty stays dirty', async () => {
+  await load('draft\n', true);
+  assert.deepEqual(await lastChange(), ['change', 'draft\n', true]);
+});
+
+await test('the link form can open the link through the app', async () => {
+  await load('[docs](https://example.com/docs)\n');
+  await page.click('#editor a');
+  await page.click('button[title^="Link"]');
+  await page.click('.link-form button[title="Open link"]');
+  assert.deepEqual(await page.evaluate(() => window.calls.at(-1)), ['openLink', 'https://example.com/docs']);
+});
+
+await test('print layout (PDF export) hides the toolbar', async () => {
+  await load(sample);
+  await page.emulateMedia({ media: 'print' });
+  assert.equal(await page.isVisible('#toolbar'), false);
+  await page.pdf({ path: join(outDir, 'android-export.pdf') });
+  await page.emulateMedia({ media: 'screen' });
+});
+
+await test('dark mode uses dark colors', async () => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  assert.equal(bg, 'rgb(13, 17, 23)');
+  await page.screenshot({ path: join(outDir, 'android-editor-dark.png') });
+});
+
+await test('no page errors', async () => {
+  assert.deepEqual(errors.map(String), []);
+});
+
+await browser.close();
+server.close();
+if (failures) {
+  console.log(`\n${failures} test(s) failed`);
+  process.exit(1);
+}
+console.log('\nall tests passed');

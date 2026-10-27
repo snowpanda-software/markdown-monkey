@@ -43,6 +43,11 @@ display as underlined.
   for markdown files, choose *Configure default editor for '*.md'…* in that picker.
 - Use the **Open Markdown Source** button to switch back to the plain text view.
 
+## Android app
+
+The same editor is also available as a standalone Android app that saves
+documents as `.md` and exports them as PDF. See [android/README.md](android/README.md).
+
 ## Development
 
 ```sh
@@ -51,6 +56,7 @@ npm run build       # bundle extension + webview into dist/
 npm run watch       # rebuild on change
 npm run typecheck
 npm test            # headless browser tests for the editor webview
+npm run build:android-web && npm run test:android   # same for the Android editor page
 npm run package     # produce vsmarkdown-<version>.vsix
 ```
 
@@ -62,7 +68,7 @@ Install a packaged build with *Extensions: Install from VSIX…*.
 - `src/markdownEditorProvider.ts` registers a `CustomTextEditorProvider` for
   `*.md` / `*.markdown`. The `TextDocument` is the source of truth, so save,
   dirty state, hot exit and git all behave like the normal text editor.
-- `webview/` is the editor UI, built on [Tiptap](https://tiptap.dev) with
+- `webview/` is the editor UI (`editor.ts` holds the setup shared with the Android app), built on [Tiptap](https://tiptap.dev) with
   [tiptap-markdown](https://github.com/aguingand/tiptap-markdown) for parsing and
   serializing markdown. Edits are sent back to the extension as markdown
   (debounced) and applied to the document.

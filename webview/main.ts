@@ -1,7 +1,4 @@
-import { Editor, Extension } from '@tiptap/core';
-import StarterKit from '@tiptap/starter-kit';
-import { TaskItem, TaskList } from '@tiptap/extension-list';
-import { Markdown } from 'tiptap-markdown';
+import { createEditor, ensureTrailingNewline, getMarkdown as serialize } from './editor';
 import { buildToolbar } from './toolbar';
 
 interface VsCodeApi {
@@ -11,50 +8,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
 const vscode = acquireVsCodeApi();
 
-// tiptap-markdown only tracks "tight" (no blank lines between items) for bullet
-// and ordered lists; give task lists the same attribute so they round-trip.
-const TightTaskLists = Extension.create({
-  name: 'tightTaskLists',
-  addGlobalAttributes: () => [{
-    types: ['taskList'],
-    attributes: {
-      tight: {
-        default: true,
-        parseHTML: (element) => element.getAttribute('data-tight') === 'true' || !element.querySelector('p'),
-        renderHTML: (attributes) => ({ 'data-tight': attributes.tight ? 'true' : null }),
-      },
-    },
-  }],
-});
 const EDIT_DEBOUNCE_MS = 200;
 
-const editor = new Editor({
-  element: document.getElementById('editor')!,
-  extensions: [
-    StarterKit.configure({
-      heading: { levels: [1, 2, 3, 4, 5, 6] },
-      link: { openOnClick: false, autolink: true },
-    }),
-    TaskList,
-    TaskItem.configure({ nested: true }),
-    TightTaskLists,
-    Markdown.configure({
-      // Markdown has no underline syntax, so underline is stored as <u>…</u>.
-      html: true,
-      tightLists: true,
-      bulletListMarker: '-',
-      linkify: true,
-      transformPastedText: true,
-    }),
-  ],
-  editorProps: {
-    attributes: { class: 'markdown-body', spellcheck: 'true' },
-  },
-  onUpdate: () => scheduleEdit(),
-});
+const editor = createEditor(document.getElementById('editor')!, () => scheduleEdit());
 
 function getMarkdown(): string {
-  return (editor.storage as any).markdown.getMarkdown();
+  return serialize(editor);
 }
 
 // Webview -> document sync. Debounced so typing doesn't flood the extension.
@@ -72,10 +31,6 @@ function flushEdit(): void {
   clearTimeout(editTimer);
   editTimer = undefined;
   vscode.postMessage({ type: 'edit', text: ensureTrailingNewline(getMarkdown()) });
-}
-
-function ensureTrailingNewline(text: string): string {
-  return text.length === 0 || text.endsWith('\n') ? text : text + '\n';
 }
 
 // Document -> webview sync (initial load and external changes).
