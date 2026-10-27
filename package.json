@@ -76,7 +76,9 @@
     "typecheck": "tsc --noEmit",
     "test": "node test/webview.test.mjs",
     "package": "npm run build -- --production && vsce package --no-dependencies",
-    "vscode:prepublish": "npm run build -- --production"
+    "vscode:prepublish": "npm run build -- --production",
+    "build:android-web": "node android/web/build.mjs",
+    "test:android": "node test/android.test.mjs"
   },
   "devDependencies": {
     "@tiptap/core": "^3.32.0",

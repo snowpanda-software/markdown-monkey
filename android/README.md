@@ -1,0 +1,54 @@
+# VsMarkdown for Android
+
+A standalone Android app with the same WYSIWYG markdown editor as the VS Code
+extension: heading 1–6, bold, italic, underline (saved as `<u>text</u>`),
+strikethrough, inline code, bulleted/numbered/task lists, quotes, code blocks,
+horizontal rules, links, and undo/redo.
+
+## Using the app
+
+The menu in the top bar has:
+
+- **Save** / **Save as…**: writes the document as a `.md` file anywhere the
+  Android file picker can reach (device storage, SD card, Google Drive, …).
+- **Open…**: opens a `.md` file. You can also open markdown files straight from
+  a file manager or another app with *Open with → VsMarkdown*.
+- **New**: starts an empty document.
+- **Export as PDF…**: opens Android's print screen. Choose **Save as PDF** as the
+  printer, then the download button, to save the PDF. Paper size and orientation
+  can be changed there too.
+
+The title shows `•` when there are unsaved changes, and the app asks before
+discarding them. Tap a link, then the 🔗 button and **Open**, to open it.
+
+## Building
+
+Requirements: Node.js 20+, JDK 17, and the Android SDK (Android Studio installs
+it). From the repository root:
+
+```sh
+npm ci                      # once, installs the editor's JavaScript dependencies
+cd android
+./gradlew assembleDebug     # APK in app/build/outputs/apk/debug/
+./gradlew installDebug      # or install on a connected device / emulator
+```
+
+Or open the `android/` folder in Android Studio and press Run.
+
+GitHub Actions builds a debug APK for every push to `main` and every pull
+request (*Actions → Android app → vsmarkdown-debug-apk*). A release build needs
+a signing key; see *Build → Generate Signed App Bundle / APK* in Android Studio.
+
+## How it works
+
+- `web/` is the editor page. `web/main.ts` reuses the extension's editor
+  (`../webview/editor.ts`, `../webview/toolbar.ts`, `../webview/style.css`) and
+  talks to the app through a small JavaScript bridge. The Gradle build runs
+  `npm run build:android-web` to bundle it into the app's assets
+  (`app/build/generated/editorAssets/editor/`).
+- `MainActivity.kt` hosts the page in a WebView, served by `WebViewAssetLoader`,
+  and does the file work with the Storage Access Framework. PDF export prints
+  the WebView with Android's `PrintManager`; `web/android.css` has the print
+  layout (no toolbar, light colors, page margins).
+- `npm run test:android` checks the editor page in headless Chromium at phone
+  size with a fake bridge.
