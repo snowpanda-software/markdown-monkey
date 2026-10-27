@@ -141,6 +141,36 @@ await test('links can be added from the toolbar', async () => {
   await page.waitForTimeout(400);
 });
 
+await test('collapsible sections round-trip as <details>', async () => {
+  const text = '<details>\n<summary>More info</summary>\n\nHidden **text**\n\n- a\n- b\n\n</details>\n\n<details open>\n<summary>Open</summary>\n\nShown\n\n</details>';
+  await page.evaluate((t) => window.__vsmarkdown.editor.commands.setContent(t, { emitUpdate: false }), text);
+  assert.equal((await md()).trim(), text);
+  assert.equal(await page.textContent('#editor summary >> nth=0'), 'More info');
+  assert.equal(await page.isVisible('#editor [data-type="detailsContent"] >> nth=0'), false);
+  assert.equal(await page.isVisible('#editor [data-type="detailsContent"] >> nth=1'), true);
+});
+
+await test('the toggle button expands a section and saves it as open', async () => {
+  await page.click('#editor .details > button >> nth=0');
+  assert.equal(await page.isVisible('#editor [data-type="detailsContent"] >> nth=0'), true);
+  assert.match(await md(), /^<details open>\n<summary>More info<\/summary>/);
+});
+
+await test('the Section button wraps the current block in a collapsible section', async () => {
+  await page.evaluate(() => {
+    const { editor } = window.__vsmarkdown;
+    editor.commands.setContent('Some notes', { emitUpdate: false });
+    editor.commands.setTextSelection(3);
+  });
+  await page.click('button[title="Collapsible section"]');
+  assert.equal(await page.getAttribute('button[title="Collapsible section"]', 'aria-pressed'), 'true');
+  assert.match(await md(), /^<details open>\n<summary><\/summary>\n\nSome notes\n\n<\/details>/);
+  assert.equal(await page.isVisible('#editor >> text=Some notes'), true);
+  await page.click('button[title="Collapsible section"]');
+  assert.equal((await md()).trim(), 'Some notes');
+  await page.waitForTimeout(400);
+});
+
 await test('external updates replace content without echoing an edit', async () => {
   const before = await page.evaluate(() => window.sent.length);
   await page.evaluate(() => window.postMessage({ type: 'update', text: '# Changed elsewhere\n' }, '*'));
