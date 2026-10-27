@@ -38,6 +38,15 @@ const groups: ButtonSpec[][] = [
     { label: '❝', title: 'Quote', run: (e) => e.chain().focus().toggleBlockquote().run(), isActive: (e) => e.isActive('blockquote') },
     { label: '{ }', title: 'Code block', run: (e) => e.chain().focus().toggleCodeBlock().run(), isActive: (e) => e.isActive('codeBlock') },
     { label: '―', title: 'Horizontal rule', run: (e) => e.chain().focus().setHorizontalRule().run() },
+    {
+      label: '▸ Section',
+      title: 'Collapsible section',
+      // New sections start expanded, so the wrapped text stays visible.
+      run: (e) => (e.isActive('details')
+        ? e.chain().focus().unsetDetails().run()
+        : e.chain().focus().setDetails().updateAttributes('details', { open: true }).run()),
+      isActive: (e) => e.isActive('details'),
+    },
   ],
 ];
 
