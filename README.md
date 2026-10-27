@@ -10,6 +10,7 @@ disk stays plain markdown.
 - **Bold**, *italic*, <u>underline</u>, ~~strikethrough~~, `inline code`
 - Bulleted, numbered and task lists
 - Quotes, code blocks and horizontal rules
+- Collapsible sections (expand/collapse), saved as `<details>` / `<summary>`
 - Links (toolbar or `Ctrl/Cmd+K`; `Ctrl/Cmd+click` opens a link)
 - Undo / redo
 - Uses your VS Code theme colors and fonts
@@ -28,6 +29,24 @@ disk stays plain markdown.
 
 Markdown shortcuts also work while typing, e.g. `# ` for a heading, `- ` for a
 list, `> ` for a quote and ` ``` ` for a code block.
+
+### Collapsible sections
+
+The **▸ Section** button wraps the current block in a section with a title that
+can be expanded and collapsed with its arrow. It is saved as HTML that GitHub and
+most renderers show as a collapsible block, with markdown inside:
+
+```markdown
+<details open>
+<summary>Section title</summary>
+
+Any **markdown** content.
+
+</details>
+```
+
+`open` records whether the section is expanded, so toggling a section is a
+change to the file.
 
 ### A note on underline
 

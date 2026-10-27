@@ -3,7 +3,7 @@
 A standalone Android app with the same WYSIWYG markdown editor as the VS Code
 extension: heading 1–6, bold, italic, underline (saved as `<u>text</u>`),
 strikethrough, inline code, bulleted/numbered/task lists, quotes, code blocks,
-horizontal rules, links, and undo/redo.
+horizontal rules, collapsible sections (`<details>`), links, and undo/redo.
 
 ## Using the app
 
@@ -16,7 +16,7 @@ The menu in the top bar has:
 - **New**: starts an empty document.
 - **Export as PDF…**: opens Android's print screen. Choose **Save as PDF** as the
   printer, then the download button, to save the PDF. Paper size and orientation
-  can be changed there too.
+  can be changed there too. Collapsed sections are printed expanded.
 
 The title shows `•` when there are unsaved changes, and the app asks before
 discarding them. Tap a link, then the 🔗 button and **Open**, to open it.

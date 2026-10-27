@@ -122,10 +122,12 @@ await test('the link form can open the link through the app', async () => {
   assert.deepEqual(await page.evaluate(() => window.calls.at(-1)), ['openLink', 'https://example.com/docs']);
 });
 
-await test('print layout (PDF export) hides the toolbar', async () => {
-  await load(sample);
+await test('print layout (PDF export) hides the toolbar and expands sections', async () => {
+  await load(sample + '\n<details>\n<summary>Details</summary>\n\nCollapsed text\n\n</details>\n');
+  assert.equal(await page.isVisible('text=Collapsed text'), false);
   await page.emulateMedia({ media: 'print' });
   assert.equal(await page.isVisible('#toolbar'), false);
+  assert.equal(await page.isVisible('text=Collapsed text'), true);
   await page.pdf({ path: join(outDir, 'android-export.pdf') });
   await page.emulateMedia({ media: 'screen' });
 });
