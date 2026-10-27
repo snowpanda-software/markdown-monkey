@@ -212,7 +212,7 @@ class MainActivity : AppCompatActivity(), EditorBridge.Listener {
                 takePermission(uri)
                 documentUri = uri
                 documentName = displayName(uri)
-                loadIntoEditor(text.removePrefix("﻿").replace("\r\n", "\n"))
+                loadIntoEditor(text.removePrefix("\uFEFF").replace("\r\n", "\n"))
             } catch (e: Exception) {
                 toast(getString(R.string.open_failed, e.localizedMessage ?: e.javaClass.simpleName))
             }
