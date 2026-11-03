@@ -242,3 +242,16 @@ html, body {
 .markdown-body th > p,
 .markdown-body td > p { margin: 0; }
 .markdown-body .selectedCell { background: var(--button-active); }
+  .markdown-body th > p,
+  .markdown-body td > p { margin: 0; }
+  .markdown-body .selectedCell { background: var(--button-active); }
+
+/* Color picker controls */
+.color-controls { gap: 4px; flex-shrink: 0; }
+.color-form { display: flex; align-items: center; }
+.color-form[hidden] { display: none; }
+.color-pickers { padding: 4px 6px; background: var(--toolbar-bg); border-radius: 4px; overflow-x: auto; max-width: 300px; }
+.color-pickers:empty::before { content: 'Select a color'; color: #888; font-size: 12px; }
+.color-picker-label { padding: 2px 4px; cursor: pointer; border-radius: 4px; transition: background 0.1s; min-width: 44px; text-align: center; }
+.color-picker-label:hover:not([data-color^="#"]) { background: var(--button-hover); }
+.color-swatch { width: 20px !important; height: 20px !important; border-radius: 50%; padding: 0 !important; margin: 0; cursor: pointer; border: none; outline-offset: 2px; }

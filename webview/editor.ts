@@ -6,6 +6,41 @@ import { collapsibleSections } from './details';
 import { tables } from './table';
 import { textColor } from './color';
 
+
+// Tiptap's StarterKit doesn't include a color extension, so we add one for text color support.
+const TextColor = Extension.create({
+  name: 'textColor',
+  addOptions() {
+    return {
+      colors: ['#000000', '#e60000', '#ff9500', '#f2c94c', '#23d160', '#00d8d6', '#007bff', '#a333c8', '#ffffff'],
+    };
+  },
+  addAttributes() {
+    return {
+      textColor: {
+        default: null,
+        parseHTML: element => element.style.color || element.getAttribute('style')?.match(/color:\s*([^;]+);/)?.[1]?.trim(),
+        renderHTML: attributes => {
+          if (!attributes.textColor) return {};
+          return { style: `color: ${attributes.textColor}` };
+        },
+      },
+    };
+  },
+  addCommands() {
+    return {
+      textColor: attrs => ({ chain }) => {
+        return chain().focus().setTextColor(attrs.textColor).run();
+      },
+      unsetTextColor: () => ({ chain }) => {
+        return chain().focus().unsetTextColor().run();
+      },
+    };
+  },
+  addKeyboardShortcuts() {
+    return {};
+  },
+});
 // Editor setup shared by the VS Code webview and the Android app.
 
 // tiptap-markdown only tracks "tight" (no blank lines between items) for bullet
@@ -35,6 +70,7 @@ export function createEditor(element: HTMLElement, onUpdate: () => void): Editor
       TaskList,
       TaskItem.configure({ nested: true }),
       TightTaskLists,
+      TextColor,
       ...collapsibleSections,
       ...tables,
       ...textColor,

@@ -117,6 +117,11 @@ export function buildToolbar(root: HTMLElement, editor: Editor, options: Toolbar
 
   root.append(group(...buildLinkControls(editor, refreshers, options)));
 
+  const colorGroup = group(...buildColorControls(editor, refreshers));
+  colorGroup.classList.add('color-controls');
+  colorGroup.setAttribute('aria-label', 'Text color');
+  root.append(colorGroup);
+
   const tableGroup = group(...makeButtons(tableButtons));
   tableGroup.classList.add('table-controls');
   tableGroup.setAttribute('aria-label', 'Table');
@@ -291,15 +296,55 @@ function makeButton(label: string, title: string, className?: string, onClick?: 
   if (className) {
     button.classList.add(className);
   }
-  if (onClick) {
-    // mousedown keeps the editor selection while clicking toolbar buttons.
-    button.addEventListener('mousedown', (e) => e.preventDefault());
-    button.addEventListener('click', onClick);
-  }
-  return button;
+
+  const apply = makeButton('Apply', 'Apply color');
+  apply.type = 'submit';
+  const remove = makeButton('Reset', 'Reset to default');
+  const toggleColorForm = () => {
+    form.hidden = !form.hidden;
+    refresh();
+  };
+  button.addEventListener('click', toggleColorForm);
+
+  apply.addEventListener('click', () => {
+    const selected = pickers.querySelector('.color-swatch:checked') as HTMLInputElement | null;
+    if (selected) {
+      const color = selected.value;
+      editor.chain().focus().setTextColor(color).run();
+      form.hidden = true;
+      refresh();
+    }
+  });
+
+  remove.addEventListener('click', () => {
+    editor.chain().focus().unsetTextColor().run();
+    form.hidden = true;
+    refresh();
+  });
+
+  pickers.addEventListener('change', (e) => {
+    if ((e.target as HTMLInputElement).type === 'radio') {
+      const color = (e.target as HTMLInputElement).value;
+      editor.chain().focus().setTextColor(color).run();
+      form.hidden = true;
+      refresh();
+    }
+  });
+
+  // Toggle form when clicking outside
+  document.addEventListener('click', (e) => {
+    if (!form.contains(e.target as Node)) {
+      form.hidden = true;
+      refresh();
+    }
+  });
+
+  form.append(button, pickers, apply, remove);
+  refreshers.push(() => button.classList.toggle('is-active', !form.hidden));
+  return [button, form];
 }
 
-function group(...children: HTMLElement[]): HTMLElement {
+function makeButton(label: string, title: string, className?: string, onClick?: () => void): HTMLButtonElement {
   const el = document.createElement('div');
   el.className = 'toolbar-group';
   el.append(...children);

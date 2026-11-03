@@ -1,8 +1,6 @@
 # VsMarkdown
 
-A simple WYSIWYG markdown editor for Visual Studio Code. Open any `.md` file and
-edit it as formatted text, with a toolbar for the common options. The file on
-disk stays plain markdown.
+A simple WYSIWYG markdown editor for Visual Studio Code. Open any `.md` file and edit it as formatted text, with a toolbar for the common options. The file on disk stays plain markdown.
 
 ## Features
 
@@ -29,18 +27,13 @@ disk stays plain markdown.
 | Paragraph | `Ctrl/Cmd+Alt+0` |
 | Link | `Ctrl/Cmd+K` |
 
-Markdown shortcuts also work while typing, e.g. `# ` for a heading, `- ` for a
-list, `> ` for a quote and ` ``` ` for a code block.
+Markdown shortcuts also work while typing, e.g. `# `for a heading, `- `for a list, `> `for a quote and ```` ``` ```` for a code block.
 
 ### Tables
 
-The **▦ Table** button inserts a 3×3 table with a header row. While the cursor is
-in a table, extra toolbar buttons add a row above or below, add a column left or
-right, and delete the row, the column or the whole table. `Tab` / `Shift+Tab`
-move between cells, and `Tab` in the last cell adds a row.
+The **▦ Table** button inserts a 3×3 table with a header row. While the cursor is in a table, extra toolbar buttons add a row above or below, add a column left or right, and delete the row, the column or the whole table. `Tab` / `Shift+Tab`move between cells, and `Tab` in the last cell adds a row.
 
-Tables are saved as GitHub-flavored markdown, and column alignment (`:---`,
-`:---:`, `---:`) is kept:
+Tables are saved as GitHub-flavored markdown, and column alignment (`:---`, `:---:`, `---:`) is kept:
 
 ```markdown
 | Item | Qty |
@@ -48,16 +41,11 @@ Tables are saved as GitHub-flavored markdown, and column alignment (`:---`,
 | Milk | 2 |
 ```
 
-A markdown table cell is a single line, so `Enter` inside a cell adds a line
-break, saved as `<br>`, and the first row is always the header row. A `|` typed
-in a cell is saved as `\|`. Tables that markdown can't express, such as HTML
-tables with merged cells, are kept as HTML.
+A markdown table cell is a single line, so `Enter` inside a cell adds a line break, saved as `<br>`, and the first row is always the header row. A `|` typed in a cell is saved as `\|`. Tables that markdown can't express, such as HTML tables with merged cells, are kept as HTML.
 
 ### Collapsible sections
 
-The **▸ Section** button wraps the current block in a section with a title that
-can be expanded and collapsed with its arrow. It is saved as HTML that GitHub and
-most renderers show as a collapsible block, with markdown inside:
+The **▸ Section** button wraps the current block in a section with a title that can be expanded and collapsed with its arrow. It is saved as HTML that GitHub and most renderers show as a collapsible block, with markdown inside:
 
 ```markdown
 <details open>
@@ -68,14 +56,11 @@ Any **markdown** content.
 </details>
 ```
 
-`open` records whether the section is expanded, so toggling a section is a
-change to the file.
+`open` records whether the section is expanded, so toggling a section is a change to the file.
 
 ### A note on underline
 
-Markdown has no underline syntax. VsMarkdown stores underlined text as inline
-HTML, `<u>text</u>`, which GitHub, the VS Code preview and most renderers
-display as underlined.
+Markdown has no underline syntax. VsMarkdown stores underlined text as inline HTML, `<u>text</u>`, which GitHub, the VS Code preview and most renderers display as underlined.
 
 ### A note on text color
 
@@ -86,16 +71,13 @@ styles, so on github.com the text appears in the normal color.
 
 ## Usage
 
-- Click the **Open in WYSIWYG Editor** button in the title bar of a markdown file,
-  or right-click a `.md` file in the Explorer, or run *VsMarkdown: Open in WYSIWYG Editor*.
-- *Reopen Editor With…* → *VsMarkdown WYSIWYG* also works. To make it the default
-  for markdown files, choose *Configure default editor for '*.md'…* in that picker.
+- Click the **Open in WYSIWYG Editor** button in the title bar of a markdown file, or right-click a `.md` file in the Explorer, or run *VsMarkdown: Open in WYSIWYG Editor*.
+- *Reopen Editor With…* → *VsMarkdown WYSIWYG* also works. To make it the default for markdown files, choose *Configure default editor for '*.md'…\* in that picker.
 - Use the **Open Markdown Source** button to switch back to the plain text view.
 
 ## Android app
 
-The same editor is also available as a standalone Android app that saves
-documents as `.md` and exports them as PDF. See [android/README.md](android/README.md).
+The same editor is also available as a standalone Android app that saves documents as `.md` and exports them as PDF. See [android/README.md](android/README.md).
 
 ## Development
 
@@ -109,22 +91,14 @@ npm run build:android-web && npm run test:android   # same for the Android edito
 npm run package     # produce vsmarkdown-<version>.vsix
 ```
 
-Press `F5` in VS Code to launch an Extension Development Host.
-Install a packaged build with *Extensions: Install from VSIX…*.
+Press `F5` in VS Code to launch an Extension Development Host. Install a packaged build with *Extensions: Install from VSIX…*.
 
 ### How it works
 
-- `src/markdownEditorProvider.ts` registers a `CustomTextEditorProvider` for
-  `*.md` / `*.markdown`. The `TextDocument` is the source of truth, so save,
-  dirty state, hot exit and git all behave like the normal text editor.
-- `webview/` is the editor UI (`editor.ts` holds the setup shared with the Android app), built on [Tiptap](https://tiptap.dev) with
-  [tiptap-markdown](https://github.com/aguingand/tiptap-markdown) for parsing and
-  serializing markdown. Edits are sent back to the extension as markdown
-  (debounced) and applied to the document.
+- `src/markdownEditorProvider.ts` registers a `CustomTextEditorProvider` for `*.md` / `*.markdown`. The `TextDocument` is the source of truth, so save, dirty state, hot exit and git all behave like the normal text editor.
+- `webview/` is the editor UI (`editor.ts` holds the setup shared with the Android app), built on [Tiptap](https://tiptap.dev) with [tiptap-markdown](https://github.com/aguingand/tiptap-markdown) for parsing and serializing markdown. Edits are sent back to the extension as markdown (debounced) and applied to the document.
 
 ### Known limitations
 
-- Opening a file does not change it, but the first edit re-serializes the
-  whole file, so unusual formatting (e.g. `*` list markers, `Setext` headings)
-  is normalized to the editor's style.
+- Opening a file does not change it, but the first edit re-serializes the whole file, so unusual formatting (e.g. `*` list markers, `Setext` headings) is normalized to the editor's style.
 - Tables and relative image paths are not supported yet.
