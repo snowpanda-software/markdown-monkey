@@ -72,7 +72,8 @@ html, body {
   .markdown-body pre { white-space: pre-wrap; overflow: visible; }
   .markdown-body h1, .markdown-body h2, .markdown-body h3,
   .markdown-body h4, .markdown-body h5, .markdown-body h6 { break-after: avoid; }
-  .markdown-body pre, .markdown-body blockquote, .markdown-body li { break-inside: avoid; }
+  .markdown-body pre, .markdown-body blockquote, .markdown-body li, .markdown-body tr { break-inside: avoid; }
+  .markdown-body .tableWrapper { overflow: visible; }
   /* A PDF can't be expanded, so collapsed sections print open. */
   .markdown-body .details > button { display: none; }
   .markdown-body .details [data-type="detailsContent"][hidden] { display: block; }

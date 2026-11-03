@@ -122,6 +122,32 @@ await test('the link form can open the link through the app', async () => {
   assert.deepEqual(await page.evaluate(() => window.calls.at(-1)), ['openLink', 'https://example.com/docs']);
 });
 
+await test('tables can be inserted and edited on a phone', async () => {
+  await load('Groceries\n');
+  await page.tap('#editor p');
+  await page.keyboard.press('End');
+  await page.tap('button[title="Insert table"]');
+  await page.keyboard.type('Item');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('Qty');
+  const controls = await page.locator('.table-controls').boundingBox();
+  assert.ok(controls && controls.x >= 0 && controls.x < 100, `table controls at x=${controls?.x}, width ${controls?.width}`);
+  await page.tap('button[title="Delete column"]');
+  await page.tap('#editor td >> nth=0');
+  await page.tap('button[title="Delete row"]');
+  await page.waitForTimeout(400);
+  const [, markdown] = await lastChange();
+  assert.equal(markdown, 'Groceries\n\n| Item |  |\n| --- | --- |\n|  |  |\n');
+  await page.screenshot({ path: join(outDir, 'android-table.png') });
+});
+
+await test('a wide table scrolls inside the page instead of widening it', async () => {
+  const cells = Array.from({ length: 8 }, (_, i) => `Column ${i + 1}`);
+  await load(`| ${cells.join(' | ')} |\n| ${cells.map(() => '---').join(' | ')} |\n| ${cells.map(() => 'x').join(' | ')} |\n`);
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  assert.ok(width <= 390, `page is ${width}px wide`);
+});
+
 await test('print layout (PDF export) hides the toolbar and expands sections', async () => {
   await load(sample + '\n<details>\n<summary>Details</summary>\n\nCollapsed text\n\n</details>\n');
   assert.equal(await page.isVisible('text=Collapsed text'), false);

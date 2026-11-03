@@ -86,7 +86,7 @@ html, body {
 }
 #toolbar input { width: 240px; background: var(--vscode-input-background); }
 .link-form { display: flex; gap: 4px; }
-.link-form[hidden], #toolbar button[hidden] { display: none; }
+.link-form[hidden], #toolbar button[hidden], .toolbar-group[hidden] { display: none; }
 
 /* Document */
 #editor {
@@ -195,3 +195,24 @@ html, body {
 .markdown-body .details [data-type="detailsContent"] { margin-top: 0.5em; }
 .markdown-body .details [data-type="detailsContent"][hidden] { display: none; }
 .markdown-body .details [data-type="detailsContent"] > :last-child { margin-bottom: 0; }
+
+/* Tables */
+.markdown-body .tableWrapper {
+  margin: 0 0 1em;
+  overflow-x: auto;
+}
+.markdown-body table {
+  border-collapse: collapse;
+  table-layout: auto;
+}
+.markdown-body th,
+.markdown-body td {
+  min-width: 4em;
+  padding: 0.35em 0.75em;
+  border: 1px solid var(--toolbar-border);
+  vertical-align: top;
+}
+.markdown-body th { font-weight: 600; text-align: left; background: var(--code-bg); }
+.markdown-body th > p,
+.markdown-body td > p { margin: 0; }
+.markdown-body .selectedCell { background: var(--button-active); }
