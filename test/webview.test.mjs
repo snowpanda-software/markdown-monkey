@@ -97,6 +97,8 @@ await page.screenshot({ path: join(outDir, 'editor.png') });
 await test('heading dropdown changes block level', async () => {
   await page.click('#editor p');
   await page.keyboard.press('Home');
+  // The editor picks up a click's selection asynchronously.
+  await page.waitForFunction(() => window.__vsmarkdown.editor.state.selection.$from.parent.type.name === 'paragraph');
   await page.selectOption('#toolbar select', '3');
   await page.waitForTimeout(300);
   assert.match(await lastEdit(), /^### Some \*\*bold\*\*/m);
@@ -165,9 +167,76 @@ await test('the Section button wraps the current block in a collapsible section'
   await page.click('button[title="Collapsible section"]');
   assert.equal(await page.getAttribute('button[title="Collapsible section"]', 'aria-pressed'), 'true');
   assert.match(await md(), /^<details open>\n<summary><\/summary>\n\nSome notes\n\n<\/details>/);
-  assert.equal(await page.isVisible('#editor >> text=Some notes'), true);
+  // The section's content is revealed on the next tick.
+  await page.waitForSelector('#editor >> text=Some notes', { state: 'visible', timeout: 2000 });
   await page.click('button[title="Collapsible section"]');
   assert.equal((await md()).trim(), 'Some notes');
+  await page.waitForTimeout(400);
+});
+
+await test('GFM tables round-trip with alignment, inline marks and escaped pipes', async () => {
+  const text = '| Item | Qty | Note |\n| :--- | ---: | :---: |\n| **Milk** | 2 | a \\| b |\n| `x\\|y` |  | line<br>two |';
+  await page.evaluate((t) => window.__vsmarkdown.editor.commands.setContent(t, { emitUpdate: false }), text);
+  assert.equal(await page.locator('#editor table th').count(), 3);
+  assert.equal(await page.textContent('#editor table td >> nth=2'), 'a | b');
+  assert.equal(await page.getAttribute('#editor table td >> nth=1', 'style'), 'text-align: right;');
+  assert.equal((await md()).trim(), text);
+});
+
+await test('a table with merged cells is kept as HTML', async () => {
+  const text = '<table><tbody><tr><th colspan="2"><p>A</p></th></tr><tr><td><p>1</p></td><td><p>2</p></td></tr></tbody></table>';
+  await page.evaluate((t) => window.__vsmarkdown.editor.commands.setContent(t, { emitUpdate: false }), text);
+  assert.equal((await md()).trim(), text);
+});
+
+await test('the Table button inserts a 3x3 table with a header row', async () => {
+  await page.evaluate(() => {
+    const { editor } = window.__vsmarkdown;
+    editor.commands.setContent('Before', { emitUpdate: false });
+    editor.commands.setTextSelection(7);
+  });
+  assert.equal(await page.isVisible('.table-controls'), false);
+  await page.click('button[title="Insert table"]');
+  assert.equal(await page.isVisible('.table-controls'), true);
+  await page.keyboard.type('Name');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('Qty');
+  assert.equal((await md()).trim(), 'Before\n\n| Name | Qty |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |');
+});
+
+await test('rows and columns can be added and removed from the toolbar', async () => {
+  await page.evaluate(() => {
+    const { editor } = window.__vsmarkdown;
+    editor.commands.setContent('| A | B |\n| --- | --- |\n| 1 | 2 |', { emitUpdate: false });
+  });
+  await page.click('#editor td >> nth=0');
+  await page.click('button[title="Add row below"]');
+  await page.click('button[title="Add column right"]');
+  assert.equal((await md()).trim(), '| A |  | B |\n| --- | --- | --- |\n| 1 |  | 2 |\n|  |  |  |');
+  await page.click('button[title="Delete row"]');
+  await page.click('button[title="Delete column"]');
+  assert.equal((await md()).trim(), '|  | B |\n| --- | --- |\n|  |  |');
+  await page.click('#editor td >> nth=0');
+  await page.click('button[title="Add row above"]');
+  await page.click('button[title="Add column left"]');
+  assert.equal((await md()).trim(), '|  |  | B |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |');
+  await page.click('button[title="Delete table"]');
+  assert.equal(await page.locator('#editor table').count(), 0);
+  assert.equal(await page.isVisible('.table-controls'), false);
+  // Let the debounced edit go out, and keep the next click from counting as a double click.
+  await page.waitForTimeout(600);
+});
+
+await test('Enter in a cell adds a line break, saved as <br>', async () => {
+  await page.evaluate(() => {
+    const { editor } = window.__vsmarkdown;
+    editor.commands.setContent('| A |\n| --- |\n| one |', { emitUpdate: false });
+  });
+  await page.click('#editor td');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('two');
+  assert.equal((await md()).trim(), '| A |\n| --- |\n| one<br>two |');
   await page.waitForTimeout(400);
 });
 
