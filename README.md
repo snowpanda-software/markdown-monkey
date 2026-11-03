@@ -10,6 +10,7 @@ disk stays plain markdown.
 - **Bold**, *italic*, <u>underline</u>, ~~strikethrough~~, `inline code`
 - Bulleted, numbered and task lists
 - Quotes, code blocks and horizontal rules
+- Tables: insert, add/remove rows and columns, saved as GitHub-flavored markdown tables
 - Collapsible sections (expand/collapse), saved as `<details>` / `<summary>`
 - Links (toolbar or `Ctrl/Cmd+K`; `Ctrl/Cmd+click` opens a link)
 - Undo / redo
@@ -29,6 +30,27 @@ disk stays plain markdown.
 
 Markdown shortcuts also work while typing, e.g. `# ` for a heading, `- ` for a
 list, `> ` for a quote and ` ``` ` for a code block.
+
+### Tables
+
+The **▦ Table** button inserts a 3×3 table with a header row. While the cursor is
+in a table, extra toolbar buttons add a row above or below, add a column left or
+right, and delete the row, the column or the whole table. `Tab` / `Shift+Tab`
+move between cells, and `Tab` in the last cell adds a row.
+
+Tables are saved as GitHub-flavored markdown, and column alignment (`:---`,
+`:---:`, `---:`) is kept:
+
+```markdown
+| Item | Qty |
+| --- | ---: |
+| Milk | 2 |
+```
+
+A markdown table cell is a single line, so `Enter` inside a cell adds a line
+break, saved as `<br>`, and the first row is always the header row. A `|` typed
+in a cell is saved as `\|`. Tables that markdown can't express, such as HTML
+tables with merged cells, are kept as HTML.
 
 ### Collapsible sections
 

@@ -47,7 +47,25 @@ const groups: ButtonSpec[][] = [
         : e.chain().focus().setDetails().updateAttributes('details', { open: true }).run()),
       isActive: (e) => e.isActive('details'),
     },
+    {
+      label: '▦ Table',
+      title: 'Insert table',
+      run: (e) => e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+      isActive: (e) => e.isActive('table'),
+      isEnabled: (e) => e.can().insertTable({ rows: 3, cols: 3, withHeaderRow: true }),
+    },
   ],
+];
+
+// Shown only while the cursor is in a table.
+const tableButtons: ButtonSpec[] = [
+  { label: '+ Row ↑', title: 'Add row above', run: (e) => e.chain().focus().addRowBefore().run(), isEnabled: (e) => e.can().addRowBefore() },
+  { label: '+ Row ↓', title: 'Add row below', run: (e) => e.chain().focus().addRowAfter().run() },
+  { label: '+ Col ←', title: 'Add column left', run: (e) => e.chain().focus().addColumnBefore().run() },
+  { label: '+ Col →', title: 'Add column right', run: (e) => e.chain().focus().addColumnAfter().run() },
+  { label: '− Row', title: 'Delete row', run: (e) => e.chain().focus().deleteRow().run(), isEnabled: (e) => e.can().deleteRow() },
+  { label: '− Col', title: 'Delete column', run: (e) => e.chain().focus().deleteColumn().run(), isEnabled: (e) => e.can().deleteColumn() },
+  { label: '✕ Table', title: 'Delete table', run: (e) => e.chain().focus().deleteTable().run() },
 ];
 
 export function buildToolbar(root: HTMLElement, editor: Editor, options: ToolbarOptions = {}): void {
@@ -75,19 +93,38 @@ export function buildToolbar(root: HTMLElement, editor: Editor, options: Toolbar
   });
   root.append(group(select));
 
+  const makeButtons = (specs: ButtonSpec[]) => specs.map((spec) => {
+    const button = makeButton(spec.label, spec.title, spec.className, () => spec.run(editor));
+    refreshers.push(() => {
+      if (spec.isActive) {
+        button.classList.toggle('is-active', spec.isActive(editor));
+        button.setAttribute('aria-pressed', String(spec.isActive(editor)));
+      }
+      button.disabled = spec.isEnabled ? !spec.isEnabled(editor) : false;
+    });
+    return button;
+  });
+
   for (const specs of groups) {
-    root.append(group(...specs.map((spec) => {
-      const button = makeButton(spec.label, spec.title, spec.className, () => spec.run(editor));
-      refreshers.push(() => {
-        button.classList.toggle('is-active', spec.isActive?.(editor) ?? false);
-        button.setAttribute('aria-pressed', String(spec.isActive?.(editor) ?? false));
-        button.disabled = spec.isEnabled ? !spec.isEnabled(editor) : false;
-      });
-      return button;
-    })));
+    root.append(group(...makeButtons(specs)));
   }
 
   root.append(group(...buildLinkControls(editor, refreshers, options)));
+
+  const tableGroup = group(...makeButtons(tableButtons));
+  tableGroup.classList.add('table-controls');
+  tableGroup.setAttribute('aria-label', 'Table');
+  tableGroup.hidden = true;
+  root.append(tableGroup);
+  refreshers.push(() => {
+    const show = editor.isActive('table');
+    if (show && tableGroup.hidden) {
+      tableGroup.hidden = false;
+      // On a phone the toolbar is one scrolling row; bring the controls into view.
+      tableGroup.scrollIntoView?.({ block: 'nearest', inline: 'start' });
+    }
+    tableGroup.hidden = !show;
+  });
 
   const refresh = () => refreshers.forEach((fn) => fn());
   editor.on('selectionUpdate', refresh);
