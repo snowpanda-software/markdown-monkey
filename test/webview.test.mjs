@@ -120,6 +120,54 @@ await test('bold / italic / underline buttons wrap the selection', async () => {
   assert.equal((await md()).trim(), 'hello ***<u>world</u>***');
 });
 
+await test('the color palette colors the selection, saved as an inline span', async () => {
+  await page.evaluate(() => {
+    const { editor } = window.__vsmarkdown;
+    editor.commands.setContent('hello world', { emitUpdate: false });
+    editor.commands.setTextSelection({ from: 7, to: 12 });
+  });
+  assert.equal(await page.isVisible('.color-palette'), false);
+  await page.click('button[title="Text color"]');
+  assert.equal(await page.isVisible('.color-palette'), true);
+  await page.click('.color-swatch[title="Red"]');
+  assert.equal(await page.isVisible('.color-palette'), false);
+  assert.equal((await md()).trim(), 'hello <span style="color: #e03131">world</span>');
+  assert.equal(await page.getAttribute('#editor span', 'style'), 'color: rgb(224, 49, 49);');
+  await page.click('button[title="Text color"]');
+  assert.match(await page.getAttribute('.color-swatch[title="Red"]', 'class'), /is-active/);
+  await page.click('.color-swatch[title="Blue"]');
+  assert.equal((await md()).trim(), 'hello <span style="color: #1971c2">world</span>');
+  await page.click('button[title="Text color"]');
+  await page.click('button[title="Default color"]');
+  assert.equal((await md()).trim(), 'hello world');
+});
+
+await test('the custom color picker applies any color', async () => {
+  await page.evaluate(() => {
+    const { editor } = window.__vsmarkdown;
+    editor.commands.setContent('hello world', { emitUpdate: false });
+    editor.commands.setTextSelection({ from: 1, to: 6 });
+  });
+  await page.click('button[title="Text color"]');
+  await page.locator('.color-custom').evaluate((el) => {
+    el.value = '#123abc';
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  assert.equal((await md()).trim(), '<span style="color: #123abc">hello</span> world');
+});
+
+await test('colored text round-trips, combined with other marks', async () => {
+  const text = 'A <span style="color: #2f9e44">green **bold** bit</span> and <span style="color: #9c36b5"><u>purple</u></span>.';
+  await page.evaluate((t) => window.__vsmarkdown.editor.commands.setContent(t, { emitUpdate: false }), text);
+  assert.equal(await page.textContent('#editor span >> nth=0'), 'green bold bit');
+  assert.equal((await md()).trim(), text);
+  // Other spellings of a color are saved as #rrggbb; other styles are dropped.
+  await page.evaluate((t) => window.__vsmarkdown.editor.commands.setContent(t, { emitUpdate: false }),
+    '<span style="color: rgb(255, 0, 0); font-size: 30px">x</span> <span style="color:#0F0">y</span> <span style="font-family: serif">z</span>');
+  assert.equal((await md()).trim(), '<span style="color: #ff0000">x</span> <span style="color: #00ff00">y</span> z');
+  await page.waitForTimeout(400);
+});
+
 await test('typing sends a debounced edit with a trailing newline', async () => {
   await page.evaluate(() => window.__vsmarkdown.editor.commands.setContent('', { emitUpdate: false }));
   await page.click('#editor .ProseMirror');
