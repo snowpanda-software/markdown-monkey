@@ -4,6 +4,7 @@ import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { Markdown } from 'tiptap-markdown';
 import { collapsibleSections } from './details';
 import { tables } from './table';
+import { textColor } from './color';
 
 // Editor setup shared by the VS Code webview and the Android app.
 
@@ -36,8 +37,10 @@ export function createEditor(element: HTMLElement, onUpdate: () => void): Editor
       TightTaskLists,
       ...collapsibleSections,
       ...tables,
+      ...textColor,
       Markdown.configure({
-        // Markdown has no underline syntax, so underline is stored as <u>…</u>.
+        // Markdown has no underline or color syntax, so underline is stored as
+        // <u>…</u> and text color as <span style="color: …">…</span>.
         html: true,
         tightLists: true,
         bulletListMarker: '-',

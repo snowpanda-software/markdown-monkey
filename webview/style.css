@@ -86,7 +86,33 @@ html, body {
 }
 #toolbar input { width: 240px; background: var(--vscode-input-background); }
 .link-form { display: flex; gap: 4px; }
-.link-form[hidden], #toolbar button[hidden], .toolbar-group[hidden] { display: none; }
+.color-palette { display: flex; align-items: center; gap: 2px; }
+#toolbar .fmt-color {
+  font-weight: 700;
+  text-decoration: underline 3px var(--text-color, currentColor);
+  text-underline-offset: 3px;
+}
+#toolbar .color-swatch {
+  min-width: 22px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--swatch);
+  border: 2px solid transparent;
+}
+#toolbar .color-swatch:hover:not(:disabled) { background: var(--swatch); filter: brightness(1.15); }
+#toolbar .color-swatch.is-active {
+  background: var(--swatch);
+  border-color: var(--vscode-foreground);
+}
+#toolbar input.color-custom {
+  width: 28px;
+  height: 26px;
+  padding: 1px;
+  cursor: pointer;
+}
+.color-palette[hidden], .link-form[hidden], #toolbar button[hidden], .toolbar-group[hidden] { display: none; }
 
 /* Document */
 #editor {
