@@ -51,6 +51,9 @@ html, body {
 }
 #toolbar button { min-width: 40px; }
 #toolbar input { width: 200px; }
+/* Finger-sized color swatches. */
+#toolbar .color-swatch { width: 34px; min-width: 34px; height: 34px; margin: 0 2px; }
+#toolbar input.color-custom { width: 40px; height: 40px; }
 
 #editor { padding: 16px 16px 40vh; }
 

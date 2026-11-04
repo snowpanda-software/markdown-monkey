@@ -141,6 +141,32 @@ await test('tables can be inserted and edited on a phone', async () => {
   await page.screenshot({ path: join(outDir, 'android-table.png') });
 });
 
+await test('text color can be picked by tapping on a phone', async () => {
+  await load('Make this red\n');
+  await page.evaluate(() => {
+    // Select "red" the way a long-press would.
+    const text = document.querySelector('#editor p').firstChild;
+    const range = document.createRange();
+    range.setStart(text, 10);
+    range.setEnd(text, 13);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+  });
+  await page.waitForTimeout(100);
+  await page.tap('button[title="Text color"]');
+  const palette = await page.locator('.color-palette').boundingBox();
+  // The toolbar is one scrolling row; the palette is scrolled to the start of the screen.
+  assert.ok(palette && palette.x >= 0 && palette.x < 100, `palette at x=${palette?.x}, width ${palette?.width}`);
+  const swatch = await page.locator('.color-swatch[title="Red"]').boundingBox();
+  assert.ok(swatch.width >= 34 && swatch.height >= 34, `swatch is ${swatch.width}x${swatch.height}`);
+  await page.screenshot({ path: join(outDir, 'android-color.png') });
+  await page.tap('.color-swatch[title="Red"]');
+  await page.waitForTimeout(400);
+  const [, markdown, dirty] = await lastChange();
+  assert.equal(markdown, 'Make this <span style="color: #e03131">red</span>\n');
+  assert.equal(dirty, true);
+});
+
 await test('a wide table scrolls inside the page instead of widening it', async () => {
   const cells = Array.from({ length: 8 }, (_, i) => `Column ${i + 1}`);
   await load(`| ${cells.join(' | ')} |\n| ${cells.map(() => '---').join(' | ')} |\n| ${cells.map(() => 'x').join(' | ')} |\n`);
