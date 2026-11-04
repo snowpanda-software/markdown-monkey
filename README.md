@@ -8,6 +8,7 @@ disk stays plain markdown.
 
 - **Text style**: paragraph or heading level 1–6
 - **Bold**, *italic*, <u>underline</u>, ~~strikethrough~~, `inline code`
+- Text color: pick from a palette of preset colors or any custom color, saved as `<span style="color: …">`
 - Bulleted, numbered and task lists
 - Quotes, code blocks and horizontal rules
 - Tables: insert, add/remove rows and columns, saved as GitHub-flavored markdown tables
@@ -75,6 +76,13 @@ change to the file.
 Markdown has no underline syntax. VsMarkdown stores underlined text as inline
 HTML, `<u>text</u>`, which GitHub, the VS Code preview and most renderers
 display as underlined.
+
+### A note on text color
+
+Markdown has no color syntax either, so colored text is stored as inline HTML:
+`<span style="color: #e03131">text</span>`. Colors are saved as `#rrggbb`.
+The VS Code preview and most renderers show the color; GitHub strips inline
+styles, so on github.com the text appears in the normal color.
 
 ## Usage
 

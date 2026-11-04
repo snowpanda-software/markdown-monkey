@@ -2,7 +2,8 @@
 
 A standalone Android app with the same WYSIWYG markdown editor as the VS Code
 extension: heading 1–6, bold, italic, underline (saved as `<u>text</u>`),
-strikethrough, inline code, bulleted/numbered/task lists, quotes, code blocks,
+strikethrough, inline code, text color (saved as
+`<span style="color: …">`), bulleted/numbered/task lists, quotes, code blocks,
 horizontal rules, tables (saved as GitHub-flavored markdown), collapsible
 sections (`<details>`), links, and undo/redo. Table row/column buttons appear
 at the end of the toolbar while the cursor is in a table.

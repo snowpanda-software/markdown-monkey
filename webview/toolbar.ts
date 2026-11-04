@@ -1,4 +1,5 @@
 import type { Editor } from '@tiptap/core';
+import { textColors, toHexColor } from './color';
 
 interface ButtonSpec {
   label: string;
@@ -105,8 +106,13 @@ export function buildToolbar(root: HTMLElement, editor: Editor, options: Toolbar
     return button;
   });
 
-  for (const specs of groups) {
-    root.append(group(...makeButtons(specs)));
+  for (const [index, specs] of groups.entries()) {
+    const el = group(...makeButtons(specs));
+    if (index === 1) {
+      // Text color sits with the other inline formatting.
+      el.append(...buildColorControls(editor, refreshers));
+    }
+    root.append(el);
   }
 
   root.append(group(...buildLinkControls(editor, refreshers, options)));
@@ -201,6 +207,79 @@ function buildLinkControls(editor: Editor, refreshers: Array<() => void>, option
 
   refreshers.push(() => toggle.classList.toggle('is-active', editor.isActive('link')));
   return [toggle, form];
+}
+
+/** Text color button plus a palette of preset colors, a custom color and "Default". */
+function buildColorControls(editor: Editor, refreshers: Array<() => void>): HTMLElement[] {
+  const currentColor = (): string | null => {
+    const color = editor.getAttributes('textStyle').color;
+    return color ? toHexColor(color) : null;
+  };
+
+  const palette = document.createElement('div');
+  palette.className = 'color-palette';
+  palette.hidden = true;
+  palette.setAttribute('role', 'group');
+  palette.setAttribute('aria-label', 'Text color');
+
+  const close = () => {
+    palette.hidden = true;
+    toggle.classList.remove('is-active');
+  };
+  const apply = (color: string | null) => {
+    if (color) {
+      editor.chain().focus().setColor(color).run();
+    } else {
+      editor.chain().focus().unsetColor().run();
+    }
+    close();
+  };
+
+  const swatches = textColors.map(({ name, value }) => {
+    const swatch = makeButton('', name, 'color-swatch', () => apply(value));
+    swatch.style.setProperty('--swatch', value);
+    swatch.dataset.color = value;
+    return swatch;
+  });
+
+  // The native picker for any other color. It takes focus while open, so
+  // the editor selection is restored by focus() when the color is applied.
+  const custom = document.createElement('input');
+  custom.type = 'color';
+  custom.className = 'color-custom';
+  custom.title = 'Custom color';
+  custom.setAttribute('aria-label', 'Custom color');
+  custom.addEventListener('change', () => apply(custom.value));
+
+  const reset = makeButton('Default', 'Default color', undefined, () => apply(null));
+  palette.append(reset, ...swatches, custom);
+
+  const toggle = makeButton('A', 'Text color', 'fmt-color', () => {
+    if (!palette.hidden) {
+      close();
+      return;
+    }
+    custom.value = currentColor() ?? '#000000';
+    palette.hidden = false;
+    toggle.classList.add('is-active');
+    // On a phone the toolbar is one scrolling row; bring the palette into view.
+    palette.scrollIntoView?.({ block: 'nearest', inline: 'start' });
+  });
+  palette.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      close();
+      editor.commands.focus();
+    }
+  });
+
+  refreshers.push(() => {
+    const color = currentColor();
+    toggle.style.setProperty('--text-color', color ?? 'currentColor');
+    for (const swatch of swatches) {
+      swatch.classList.toggle('is-active', swatch.dataset.color === color);
+    }
+  });
+  return [toggle, palette];
 }
 
 function makeButton(label: string, title: string, className?: string, onClick?: () => void): HTMLButtonElement {
