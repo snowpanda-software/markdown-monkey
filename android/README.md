@@ -39,8 +39,52 @@ cd android
 Or open the `android/` folder in Android Studio and press Run.
 
 GitHub Actions builds a debug APK for every push to `main` and every pull
-request (*Actions → Android app → markdown-monkey-debug-apk*). A release build needs
-a signing key; see *Build → Generate Signed App Bundle / APK* in Android Studio.
+request (*Actions → Android app → markdown-monkey-debug-apk*).
+
+## Release builds
+
+Pushing a version tag builds a signed release APK and attaches it to a GitHub
+Release for that tag (*Actions → Android release*):
+
+```sh
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+The tag sets the version: `v1.2.3` becomes versionName `1.2.3` and versionCode
+`1002003`. A tag with a suffix such as `v1.2.3-beta.1` is published as a
+pre-release. To rebuild an existing tag, run the workflow by hand from the
+Actions tab and enter the tag.
+
+### Signing key (one time)
+
+Android only installs signed APKs, and updates must be signed with the same key,
+so keep the keystore and its password somewhere safe (a password manager). If
+you don't have one yet, create it with the JDK's `keytool` (in `android/`, where
+`.gitignore` already keeps it out of git):
+
+```sh
+keytool -genkeypair -v -keystore markdown-monkey.jks -alias markdown-monkey \
+  -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Then add these repository secrets under *Settings → Secrets and variables →
+Actions → New repository secret*:
+
+| Secret | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | output of `base64 -w0 markdown-monkey.jks` (macOS: `base64 -i markdown-monkey.jks`) |
+| `ANDROID_KEYSTORE_PASSWORD` | the keystore password |
+| `ANDROID_KEY_ALIAS` | `markdown-monkey` (the `-alias` above) |
+| `ANDROID_KEY_PASSWORD` | the key password; can be left out when it's the same as the keystore password (keytool's default) |
+
+Without these secrets the workflow still runs but publishes
+`markdown-monkey-<version>-unsigned.apk`, which can't be installed.
+
+To build a signed release locally, set the same values as environment
+variables: `ANDROID_KEYSTORE_FILE` (path to the `.jks`),
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`,
+then run `./gradlew assembleRelease`.
 
 ## How it works
 
