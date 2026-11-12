@@ -1,7 +1,8 @@
-name: Android release
+name: Release
 
-# Pushing a tag such as v0.2.0 builds a release APK and attaches it to a
-# GitHub Release for that tag (created if it doesn't exist yet).
+# Pushing a tag such as v0.2.0 builds a release APK and the VS Code extension
+# (.vsix) and attaches both to a GitHub Release for that tag (created if it
+# doesn't exist yet).
 on:
   push:
     tags: ['v*']
@@ -15,10 +16,10 @@ permissions:
   contents: write
 
 concurrency:
-  group: android-release-${{ github.event.inputs.tag || github.ref_name }}
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
 
 jobs:
-  release:
+  apk:
     runs-on: ubuntu-latest
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
@@ -93,17 +94,71 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: markdown-monkey-release-apk
+          name: release-apk
           path: ${{ env.APK }}
+
+  vsix:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+
+      - name: Set extension version from tag
+        run: |
+          name="${TAG#v}"
+          npm version "$name" --no-git-tag-version --allow-same-version
+          echo "VERSION_NAME=$name" >> "$GITHUB_ENV"
+
+      - name: Package VSIX
+        run: |
+          vsix="markdown-monkey-$VERSION_NAME.vsix"
+          npm run build -- --production
+          # package.json has no "repository" field, so tell vsce where README links point.
+          base="${{ github.server_url }}/${{ github.repository }}"
+          npx vsce package --no-dependencies \
+            --baseContentUrl "$base/blob/$TAG/" \
+            --baseImagesUrl "$base/raw/$TAG/" \
+            -o "$vsix"
+          echo "VSIX=$vsix" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-vsix
+          path: ${{ env.VSIX }}
+
+  publish:
+    needs: [apk, vsix]
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
 
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
+          name="${TAG#v}"
           prerelease=""
-          [[ "$VERSION_NAME" == *-* ]] && prerelease="--prerelease"
+          [[ "$name" == *-* ]] && prerelease="--prerelease"
+          ls -l dist
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "$APK" --clobber
+            gh release upload "$TAG" dist/* --clobber
           else
-            gh release create "$TAG" "$APK" --title "Markdown Monkey $VERSION_NAME" --generate-notes --verify-tag $prerelease
+            gh release create "$TAG" dist/* --title "Markdown Monkey $name" --generate-notes --verify-tag $prerelease
           fi
