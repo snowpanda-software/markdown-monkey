@@ -1,4 +1,4 @@
-package com.lucschulz.vsmarkdown
+package ca.snowpanda.markdownmonkey
 
 import android.app.Activity
 import android.webkit.JavascriptInterface

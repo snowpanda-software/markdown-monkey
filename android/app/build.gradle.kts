@@ -6,11 +6,11 @@ plugins {
 }
 
 android {
-    namespace = "com.lucschulz.vsmarkdown"
+    namespace = "ca.snowpanda.markdownmonkey"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.lucschulz.vsmarkdown"
+        applicationId = "ca.snowpanda.markdownmonkey"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

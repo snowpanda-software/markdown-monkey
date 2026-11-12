@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "VsMarkdown"
+rootProject.name = "MarkdownMonkey"
 include(":app")
