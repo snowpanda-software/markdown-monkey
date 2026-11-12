@@ -1,4 +1,4 @@
-# VsMarkdown for Android
+# Markdown Monkey for Android
 
 A standalone Android app with the same WYSIWYG markdown editor as the VS Code
 extension: heading 1–6, bold, italic, underline (saved as `<u>text</u>`),
@@ -15,7 +15,7 @@ The menu in the top bar has:
 - **Save** / **Save as…**: writes the document as a `.md` file anywhere the
   Android file picker can reach (device storage, SD card, Google Drive, …).
 - **Open…**: opens a `.md` file. You can also open markdown files straight from
-  a file manager or another app with *Open with → VsMarkdown*.
+  a file manager or another app with *Open with → Markdown Monkey*.
 - **New**: starts an empty document.
 - **Export as PDF…**: opens Android's print screen. Choose **Save as PDF** as the
   printer, then the download button, to save the PDF. Paper size and orientation
@@ -39,7 +39,7 @@ cd android
 Or open the `android/` folder in Android Studio and press Run.
 
 GitHub Actions builds a debug APK for every push to `main` and every pull
-request (*Actions → Android app → vsmarkdown-debug-apk*). A release build needs
+request (*Actions → Android app → markdown-monkey-debug-apk*). A release build needs
 a signing key; see *Build → Generate Signed App Bundle / APK* in Android Studio.
 
 ## How it works
