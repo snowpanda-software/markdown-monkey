@@ -5,6 +5,8 @@ import { Markdown } from 'tiptap-markdown';
 import { collapsibleSections } from './details';
 import { tables } from './table';
 import { textColor } from './color';
+import { MermaidDiagrams } from './mermaid';
+import { TableOfContents } from './toc';
 
 // Editor setup shared by the VS Code webview and the Android app.
 
@@ -38,6 +40,8 @@ export function createEditor(element: HTMLElement, onUpdate: () => void): Editor
       ...collapsibleSections,
       ...tables,
       ...textColor,
+      MermaidDiagrams,
+      TableOfContents,
       Markdown.configure({
         // Markdown has no underline or color syntax, so underline is stored as
         // <u>…</u> and text color as <span style="color: …">…</span>.

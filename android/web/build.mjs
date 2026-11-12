@@ -3,6 +3,7 @@
 // default folder below, which the page tests use.
 import * as esbuild from 'esbuild';
 import { copyFileSync, mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,3 +21,5 @@ await esbuild.build({
 });
 await esbuild.build({ ...common, entryPoints: { editor: join(here, 'android.css') } });
 copyFileSync(join(here, 'index.html'), join(outdir, 'index.html'));
+// Mermaid is loaded by the page only when a document has a diagram.
+copyFileSync(createRequire(import.meta.url).resolve('mermaid/dist/mermaid.min.js'), join(outdir, 'mermaid.js'));

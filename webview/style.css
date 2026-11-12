@@ -242,3 +242,59 @@ html, body {
 .markdown-body th > p,
 .markdown-body td > p { margin: 0; }
 .markdown-body .selectedCell { background: var(--button-active); }
+
+/* Mermaid diagrams: the source is shown only while the cursor is in it. */
+.markdown-body pre.mermaid-source:not(.is-editing) { display: none; }
+.markdown-body pre.mermaid-source.is-editing { margin-bottom: 0.5em; }
+.markdown-body pre.mermaid-source.is-editing::before {
+  content: 'Mermaid';
+  display: block;
+  margin-bottom: 0.4em;
+  font-size: 0.75em;
+  opacity: 0.6;
+}
+.markdown-body .mermaid-diagram {
+  margin: 0 0 1em;
+  padding: 8px;
+  min-height: 2em;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  overflow-x: auto;
+  text-align: center;
+  cursor: pointer;
+}
+.markdown-body .mermaid-diagram:hover { border-color: var(--toolbar-border); }
+.markdown-body .mermaid-diagram svg { max-width: 100%; height: auto; }
+.markdown-body .mermaid-diagram.is-stale { opacity: 0.6; }
+.markdown-body .mermaid-error {
+  padding: 8px 12px;
+  border-radius: 4px;
+  background: var(--code-bg);
+  color: var(--vscode-errorForeground, #d1242f);
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 0.85em;
+  text-align: left;
+  white-space: pre-wrap;
+}
+
+/* Table of contents */
+.markdown-body nav.toc {
+  margin: 0 0 1em;
+  padding: 8px 16px;
+  border: 1px solid var(--toolbar-border);
+  border-radius: 6px;
+  cursor: default;
+}
+.markdown-body nav.toc.ProseMirror-selectednode { outline: 2px solid var(--vscode-focusBorder, #007fd4); }
+.markdown-body .toc-caption {
+  font-size: 0.75em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+.markdown-body .toc-body ul { margin: 0.25em 0 0; padding-left: 1.5em; }
+.markdown-body .toc-body > ul { padding-left: 1.25em; }
+.markdown-body .toc-body ul ul { margin-top: 0; }
+.markdown-body .toc-body a { cursor: pointer; }
+.markdown-body .toc-empty { margin: 0.25em 0 0; opacity: 0.6; }
