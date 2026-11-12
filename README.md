@@ -110,7 +110,9 @@ npm run package     # produce vsmarkdown-<version>.vsix
 ```
 
 Press `F5` in VS Code to launch an Extension Development Host.
-Install a packaged build with *Extensions: Install from VSIX…*.
+Install a packaged build with *Extensions: Install from VSIX…*. Pushing a
+version tag (e.g. `v0.2.0`) also builds the `.vsix` and attaches it to a GitHub
+Release, next to the Android APK; see [android/README.md](android/README.md#release-builds).
 
 ### How it works
 
