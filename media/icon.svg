@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="13 11.5 82 82" width="512" height="512">
+  <!-- Markdown Monkey icon source. media/icon.png is this file rendered at 128x128.
+       The Android launcher uses the same artwork, in res/drawable/ic_launcher_foreground.xml. -->
+  <defs><clipPath id="shape"><rect x="13" y="11.5" width="82" height="82" rx="18"/></clipPath></defs>
+  <g clip-path="url(#shape)">
+  <rect x="0" y="0" width="108" height="108" fill="#FFC83D"/>
+  <g id="monkey">
+    <!-- ears -->
+    <circle cx="34" cy="43" r="8.5" fill="#6B3E26"/>
+    <circle cx="74" cy="43" r="8.5" fill="#6B3E26"/>
+    <circle cx="34" cy="43" r="4.8" fill="#F2C99A"/>
+    <circle cx="74" cy="43" r="4.8" fill="#F2C99A"/>
+    <!-- head -->
+    <circle cx="54" cy="44" r="19" fill="#6B3E26"/>
+    <!-- hair tuft -->
+    <path d="M50,26 Q54,19 58,26 Z" fill="#6B3E26"/>
+    <!-- face plate -->
+    <circle cx="47.5" cy="42" r="6.8" fill="#F2C99A"/>
+    <circle cx="60.5" cy="42" r="6.8" fill="#F2C99A"/>
+    <ellipse cx="54" cy="51" rx="11.5" ry="7.5" fill="#F2C99A"/>
+    <!-- eyes -->
+    <circle cx="48" cy="42.5" r="2.8" fill="#2B1A10"/>
+    <circle cx="60" cy="42.5" r="2.8" fill="#2B1A10"/>
+    <circle cx="48.9" cy="41.5" r="0.9" fill="#FFFFFF"/>
+    <circle cx="60.9" cy="41.5" r="0.9" fill="#FFFFFF"/>
+    <!-- nostrils -->
+    <circle cx="52" cy="48.5" r="1" fill="#2B1A10"/>
+    <circle cx="56" cy="48.5" r="1" fill="#2B1A10"/>
+    <!-- smile -->
+    <path d="M48.5,52 Q54,57 59.5,52" fill="none" stroke="#2B1A10" stroke-width="1.8" stroke-linecap="round"/>
+  </g>
+  <!-- markdown card -->
+  <rect x="31" y="58" width="46" height="22" rx="4" fill="#FFFFFF" stroke="#2B1A10" stroke-width="2.4"/>
+  <g transform="translate(28.2,53.64) scale(0.24)">
+    <path fill="#2B1A10" d="M30 98V30h20l20 25 20-25h20v68H90V59L70 84 50 59v39zm125 0l-30-33h20V30h20v35h20z"/>
+  </g>
+  <!-- hands gripping the card -->
+  <ellipse cx="36" cy="58.5" rx="5" ry="4" fill="#6B3E26"/>
+  <ellipse cx="72" cy="58.5" rx="5" ry="4" fill="#6B3E26"/>
+  <path d="M34.5,57 v3 M37.5,57 v3" stroke="#4A2817" stroke-width="0.9" stroke-linecap="round"/>
+  <path d="M70.5,57 v3 M73.5,57 v3" stroke="#4A2817" stroke-width="0.9" stroke-linecap="round"/>
+
+  </g>
+</svg>
