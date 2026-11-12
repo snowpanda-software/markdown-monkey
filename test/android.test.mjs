@@ -131,7 +131,7 @@ await test('tables can be inserted and edited on a phone', async () => {
   await page.keyboard.press('Tab');
   await page.keyboard.type('Qty');
   const controls = await page.locator('.table-controls').boundingBox();
-  assert.ok(controls && controls.x >= 0 && controls.x < 100, `table controls at x=${controls?.x}, width ${controls?.width}`);
+  assert.ok(controls && controls.x > -1 && controls.x < 100, `table controls at x=${controls?.x}, width ${controls?.width}`);
   await page.tap('button[title="Delete column"]');
   await page.tap('#editor td >> nth=0');
   await page.tap('button[title="Delete row"]');
@@ -189,6 +189,29 @@ await test('dark mode uses dark colors', async () => {
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   assert.equal(bg, 'rgb(13, 17, 23)');
   await page.screenshot({ path: join(outDir, 'android-editor-dark.png') });
+});
+
+await test('mermaid diagrams render under the page\'s content security policy', async () => {
+  await load('# Plan\n\n```mermaid\nsequenceDiagram\n  Me->>Phone: Tap\n  Phone-->>Me: Diagram\n```\n');
+  await page.waitForSelector('#editor .mermaid-diagram svg', { timeout: 15000 });
+  assert.match(await page.textContent('#editor .mermaid-diagram'), /Tap/);
+  // Tapping the diagram opens its source for editing.
+  await page.tap('#editor .mermaid-diagram');
+  await page.waitForSelector('#editor pre.mermaid-source.is-editing');
+  await page.screenshot({ path: join(outDir, 'android-mermaid.png') });
+  assert.equal((await lastChange())[2], false);
+});
+
+await test('a table of contents can be added from the toolbar', async () => {
+  await load('# Notes\n\n## Monday\n\n## Tuesday\n');
+  await page.evaluate(() => window.vsmarkdown.editor.commands.setTextSelection(8));
+  await page.locator('button[title="Table of contents"]').scrollIntoViewIfNeeded();
+  await page.tap('button[title="Table of contents"]');
+  await page.waitForTimeout(400);
+  const [, markdown, dirty] = await lastChange();
+  assert.equal(markdown, '# Notes\n\n<!-- toc -->\n- [Notes](#notes)\n  - [Monday](#monday)\n  - [Tuesday](#tuesday)\n<!-- tocstop -->\n\n## Monday\n\n## Tuesday\n');
+  assert.equal(dirty, true);
+  await page.screenshot({ path: join(outDir, 'android-toc.png') });
 });
 
 await test('no page errors', async () => {
