@@ -1,4 +1,6 @@
 import * as esbuild from 'esbuild';
+import { copyFileSync, mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 
 const production = process.argv.includes('--production');
 const watch = process.argv.includes('--watch');
@@ -37,6 +39,10 @@ const contexts = await Promise.all([
     outdir: 'dist',
   }),
 ]);
+
+// Mermaid is loaded by the webview only when a document has a diagram.
+mkdirSync('dist', { recursive: true });
+copyFileSync(createRequire(import.meta.url).resolve('mermaid/dist/mermaid.min.js'), 'dist/mermaid.js');
 
 if (watch) {
   await Promise.all(contexts.map((ctx) => ctx.watch()));
