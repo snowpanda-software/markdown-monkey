@@ -42,7 +42,8 @@ dependencies {
 }
 
 // The editor page is the extension's Tiptap editor, bundled from ../webview and
-// web/ by esbuild. Needs Node.js and `npm ci` in the repository root.
+// web/ by esbuild. Needs Node.js; the task runs `npm ci` in the repository root
+// itself when node_modules is missing or older than package-lock.json.
 abstract class BuildEditorAssets @Inject constructor(private val execOps: ExecOperations) : DefaultTask() {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
@@ -57,9 +58,22 @@ abstract class BuildEditorAssets @Inject constructor(private val execOps: ExecOp
     @TaskAction
     fun bundle() {
         val npm = if (System.getProperty("os.name").startsWith("Windows")) "npm.cmd" else "npm"
+        val root = repoRoot.get().asFile
         val out = outputDir.get().dir("editor").asFile
+        // npm writes node_modules/.package-lock.json on every install, so it is
+        // missing on a fresh clone and older than package-lock.json after a pull
+        // that changed dependencies.
+        val installed = root.resolve("node_modules/.package-lock.json")
+        val lockfile = root.resolve("package-lock.json")
+        if (!installed.exists() || installed.lastModified() < lockfile.lastModified()) {
+            logger.lifecycle("Installing the editor's JavaScript dependencies (npm ci)")
+            execOps.exec {
+                workingDir = root
+                commandLine(npm, "ci")
+            }
+        }
         execOps.exec {
-            workingDir = repoRoot.get().asFile
+            workingDir = root
             commandLine(npm, "run", "build:android-web", "--", out.absolutePath)
         }
     }

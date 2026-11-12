@@ -26,11 +26,11 @@ discarding them. Tap a link, then the 🔗 button and **Open**, to open it.
 
 ## Building
 
-Requirements: Node.js 20+, JDK 17, and the Android SDK (Android Studio installs
-it). From the repository root:
+Requirements: Node.js 18+ (20+ for the page tests), JDK 17, and the Android SDK (Android Studio installs
+it). The build runs `npm ci` in the repository root by itself the first time, and
+again whenever `package-lock.json` changes. From the repository root:
 
 ```sh
-npm ci                      # once, installs the editor's JavaScript dependencies
 cd android
 ./gradlew assembleDebug     # APK in app/build/outputs/apk/debug/
 ./gradlew installDebug      # or install on a connected device / emulator
