@@ -43,8 +43,9 @@ request (*Actions → Android app → markdown-monkey-debug-apk*).
 
 ## Release builds
 
-Pushing a version tag builds a signed release APK and attaches it to a GitHub
-Release for that tag (*Actions → Android release*):
+Pushing a version tag builds a signed release APK and the VS Code extension
+(`markdown-monkey-<version>.vsix`) and attaches both to a GitHub Release for
+that tag (*Actions → Release*):
 
 ```sh
 git tag v0.2.0
@@ -52,7 +53,7 @@ git push origin v0.2.0
 ```
 
 The tag sets the version: `v1.2.3` becomes versionName `1.2.3` and versionCode
-`1002003`. A tag with a suffix such as `v1.2.3-beta.1` is published as a
+`1002003`, and the extension's version `1.2.3`. A tag with a suffix such as `v1.2.3-beta.1` is published as a
 pre-release. To rebuild an existing tag, run the workflow by hand from the
 Actions tab and enter the tag.
 
