@@ -288,6 +288,112 @@ await test('Enter in a cell adds a line break, saved as <br>', async () => {
   await page.waitForTimeout(400);
 });
 
+await test('mermaid blocks round-trip and render as diagrams', async () => {
+  const text = '# Flow\n\n```mermaid\nflowchart LR\n  A[One] --> B[Two]\n```\n\nAfter';
+  await page.evaluate((t) => {
+    const { editor } = window.__vsmarkdown;
+    editor.commands.setContent(t, { emitUpdate: false });
+    editor.commands.setTextSelection(1);
+  }, text);
+  assert.equal((await md()).trim(), text);
+  await page.waitForSelector('#editor .mermaid-diagram svg', { timeout: 15000 });
+  assert.match(await page.textContent('#editor .mermaid-diagram'), /One/);
+  // The source is hidden until the cursor is in it.
+  assert.equal(await page.isVisible('#editor pre.mermaid-source'), false);
+});
+
+await test('clicking a diagram edits its source with a live preview', async () => {
+  await page.click('#editor .mermaid-diagram');
+  assert.equal(await page.isVisible('#editor pre.mermaid-source'), true);
+  // No nesting a diagram inside a diagram's source.
+  assert.equal(await page.isDisabled('button[title="Insert Mermaid diagram"]'), true);
+  await page.keyboard.type('\n  B --> C[Three]');
+  await page.waitForFunction(() => document.querySelector('#editor .mermaid-diagram svg')?.textContent.includes('Three'), null, { timeout: 15000 });
+  assert.equal((await md()).trim(), '# Flow\n\n```mermaid\nflowchart LR\n  A[One] --> B[Two]\n  B --> C[Three]\n```\n\nAfter');
+  // Mermaid labels are HTML paragraphs too, so pick the document's own.
+  await page.click('#editor .ProseMirror > p');
+  // The editor picks up a click's selection asynchronously.
+  await page.waitForFunction(() => !document.querySelector('#editor pre.is-editing'));
+  assert.equal(await page.isVisible('#editor pre.mermaid-source'), false);
+  await page.waitForTimeout(400);
+});
+
+await test('invalid mermaid shows an error instead of a diagram', async () => {
+  await page.evaluate(() => window.__vsmarkdown.editor.commands.setContent('```mermaid\nflowchart LR\n  A --> \n```', { emitUpdate: false }));
+  await page.waitForSelector('#editor .mermaid-error', { timeout: 15000 });
+  assert.match(await page.textContent('#editor .mermaid-error'), /Diagram error/);
+});
+
+await test('the toolbar inserts a sample diagram', async () => {
+  await page.evaluate(() => {
+    const { editor } = window.__vsmarkdown;
+    editor.commands.setContent('Intro', { emitUpdate: false });
+    editor.commands.setTextSelection(6);
+  });
+  await page.click('button[title="Insert Mermaid diagram"]');
+  assert.match(await md(), /^Intro\n\n```mermaid\nflowchart TD\n/);
+  await page.waitForSelector('#editor .mermaid-diagram svg', { timeout: 15000 });
+  await page.screenshot({ path: join(outDir, 'mermaid.png') });
+  await page.waitForTimeout(400);
+});
+
+const tocDoc = '# Guide\n\n<!-- toc -->\n- [stale](#stale)\n<!-- tocstop -->\n\n## Install\n\n### On Android\n\n## Use it: [x] *now*\n\n## Install';
+const tocList = '<!-- toc -->\n- [Guide](#guide)\n  - [Install](#install)\n    - [On Android](#on-android)\n  - [Use it: \\[x\\] now](#use-it-x-now)\n  - [Install](#install-1)\n<!-- tocstop -->';
+
+await test('a table of contents is read from its markers and regenerated', async () => {
+  await page.evaluate((t) => window.__vsmarkdown.editor.commands.setContent(t, { emitUpdate: false }), tocDoc);
+  assert.equal(await page.locator('#editor nav.toc').count(), 1);
+  assert.equal(await page.locator('#editor nav.toc a').count(), 5);
+  assert.equal((await md()).trim(),
+    `# Guide\n\n${tocList}\n\n## Install\n\n### On Android\n\n## Use it: \\[x\\] *now*\n\n## Install`);
+});
+
+await test('the table of contents follows heading edits', async () => {
+  await page.click('#editor h3');
+  await page.keyboard.press('End');
+  await page.keyboard.type(' phones');
+  assert.equal(await page.textContent('#editor nav.toc li li li a'), 'On Android phones');
+  assert.match(await md(), /    - \[On Android phones\]\(#on-android-phones\)/);
+  await page.waitForTimeout(400);
+});
+
+await test('clicking a contents entry moves the cursor to that heading', async () => {
+  await page.click('#editor nav.toc a >> text=Install >> nth=1');
+  const parent = await page.evaluate(() => {
+    const { $from } = window.__vsmarkdown.editor.state.selection;
+    return [$from.parent.type.name, $from.parent.textContent];
+  });
+  assert.deepEqual(parent, ['heading', 'Install']);
+  const index = await page.evaluate(() => {
+    const { editor } = window.__vsmarkdown;
+    let n = 0; let at = -1;
+    editor.state.doc.forEach((node, offset) => { if (offset <= editor.state.selection.from) at = n; n++; });
+    return at;
+  });
+  assert.equal(index, 5);
+});
+
+await test('the toolbar inserts a table of contents once', async () => {
+  await page.evaluate(() => {
+    const { editor } = window.__vsmarkdown;
+    editor.commands.setContent('# Title\n\nIntro\n\n## Part one\n\n## Part two', { emitUpdate: false });
+    editor.commands.setTextSelection(14);
+  });
+  await page.click('button[title="Table of contents"]');
+  assert.equal((await md()).trim(),
+    '# Title\n\nIntro\n\n<!-- toc -->\n- [Title](#title)\n  - [Part one](#part-one)\n  - [Part two](#part-two)\n<!-- tocstop -->\n\n## Part one\n\n## Part two');
+  await page.screenshot({ path: join(outDir, 'toc.png') });
+  // A second click selects the existing one instead of adding another.
+  await page.evaluate(() => window.__vsmarkdown.editor.commands.setTextSelection(3));
+  await page.click('button[title="Table of contents"]');
+  assert.equal(await page.locator('#editor nav.toc').count(), 1);
+  assert.equal(await page.getAttribute('button[title="Table of contents"]', 'aria-pressed'), 'true');
+  // A selected table of contents is deleted like any block.
+  await page.keyboard.press('Backspace');
+  assert.equal(await page.locator('#editor nav.toc').count(), 0);
+  await page.waitForTimeout(400);
+});
+
 await test('external updates replace content without echoing an edit', async () => {
   const before = await page.evaluate(() => window.sent.length);
   await page.evaluate(() => window.postMessage({ type: 'update', text: '# Changed elsewhere\n' }, '*'));

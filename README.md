@@ -13,6 +13,8 @@ disk stays plain markdown.
 - Quotes, code blocks and horizontal rules
 - Tables: insert, add/remove rows and columns, saved as GitHub-flavored markdown tables
 - Collapsible sections (expand/collapse), saved as `<details>` / `<summary>`
+- Mermaid diagrams: ` ```mermaid ` blocks are drawn as diagrams; click one to edit its source with a live preview
+- Table of contents: generated from the headings and kept up to date, saved as a linked list between `<!-- toc -->` markers
 - Links (toolbar or `Ctrl/Cmd+K`; `Ctrl/Cmd+click` opens a link)
 - Undo / redo
 - Uses your VS Code theme colors and fonts
@@ -71,6 +73,43 @@ Any **markdown** content.
 `open` records whether the section is expanded, so toggling a section is a
 change to the file.
 
+### Mermaid diagrams
+
+The **◇ Diagram** button inserts a sample [Mermaid](https://mermaid.js.org)
+flowchart; typing ` ```mermaid ` on a new line starts an empty one. A diagram
+is saved as a fenced code block, which GitHub also draws as a diagram:
+
+````markdown
+```mermaid
+flowchart TD
+  A[Start] --> B[End]
+```
+````
+
+The editor shows the drawing and hides the source. Click the diagram to edit
+the source, with the drawing updating underneath as you type; mistakes show an
+error message instead of the drawing. Mermaid is only loaded once a document
+has a diagram.
+
+### Table of contents
+
+The **☰ Contents** button inserts a table of contents at the cursor (or, if the
+document already has one, selects it). It lists every heading, nested by level,
+and updates as you edit headings; clicking an entry jumps to that heading. It
+is saved between the markers that markdown-toc and similar tools use, with
+links to GitHub-style heading anchors, so the links also work on github.com
+and in the VS Code preview:
+
+```markdown
+<!-- toc -->
+- [Install](#install)
+  - [On Android](#on-android)
+<!-- tocstop -->
+```
+
+The list is regenerated whenever the file is saved from the editor, so edits
+made to it by hand are replaced. Delete the block to remove it.
+
 ### A note on underline
 
 Markdown has no underline syntax. VsMarkdown stores underlined text as inline
@@ -127,4 +166,4 @@ Install a packaged build with *Extensions: Install from VSIX…*.
 - Opening a file does not change it, but the first edit re-serializes the
   whole file, so unusual formatting (e.g. `*` list markers, `Setext` headings)
   is normalized to the editor's style.
-- Tables and relative image paths are not supported yet.
+- Relative image paths are not supported yet.

@@ -1,5 +1,7 @@
 import type { Editor } from '@tiptap/core';
 import { textColors, toHexColor } from './color';
+import { MERMAID_SAMPLE } from './mermaid';
+import { findToc, insertOrSelectToc } from './toc';
 
 interface ButtonSpec {
   label: string;
@@ -54,6 +56,23 @@ const groups: ButtonSpec[][] = [
       run: (e) => e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
       isActive: (e) => e.isActive('table'),
       isEnabled: (e) => e.can().insertTable({ rows: 3, cols: 3, withHeaderRow: true }),
+    },
+    {
+      label: '◇ Diagram',
+      title: 'Insert Mermaid diagram',
+      run: (e) => e.chain().focus().insertContent({
+        type: 'codeBlock',
+        attrs: { language: 'mermaid' },
+        content: [{ type: 'text', text: MERMAID_SAMPLE }],
+      }).run(),
+      isEnabled: (e) => !e.isActive('table') && !e.isActive('codeBlock'),
+    },
+    {
+      label: '☰ Contents',
+      title: 'Table of contents',
+      run: (e) => insertOrSelectToc(e),
+      isActive: (e) => e.isActive('tableOfContents'),
+      isEnabled: (e) => findToc(e.state.doc) !== undefined || !e.isActive('table'),
     },
   ],
 ];
