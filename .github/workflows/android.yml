@@ -26,9 +26,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       # The Gradle build bundles the editor page itself (npm run build:android-web).
-      - name: Build debug APK
+      - name: Build debug APK (and an unsigned release build to catch R8 problems)
         working-directory: android
-        run: ./gradlew assembleDebug lintDebug --stacktrace
+        run: ./gradlew assembleDebug lintDebug assembleRelease --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
