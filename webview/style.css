@@ -173,7 +173,8 @@ html, body {
   margin: 1.5em 0;
 }
 .markdown-body hr.ProseMirror-selectednode { outline: 2px solid var(--vscode-focusBorder); }
-.markdown-body img { max-width: 100%; }
+.markdown-body img { max-width: 100%; vertical-align: bottom; }
+.markdown-body img.ProseMirror-selectednode { outline: 2px solid var(--vscode-focusBorder); }
 .markdown-body ul[data-type="taskList"] { list-style: none; padding-left: 0.4em; }
 .markdown-body ul[data-type="taskList"] li { display: flex; gap: 0.5em; align-items: flex-start; }
 .markdown-body ul[data-type="taskList"] li > label { margin-top: 0.15em; }

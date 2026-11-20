@@ -7,6 +7,7 @@ import { tables } from './table';
 import { textColor } from './color';
 import { MermaidDiagrams } from './mermaid';
 import { TableOfContents } from './toc';
+import { Images, type ImageHost } from './image';
 
 // Editor setup shared by the VS Code webview and the Android app.
 
@@ -26,7 +27,12 @@ const TightTaskLists = Extension.create({
   }],
 });
 
-export function createEditor(element: HTMLElement, onUpdate: () => void): Editor {
+export interface EditorOptions {
+  /** How images are shown and added; see image.ts. */
+  images?: ImageHost;
+}
+
+export function createEditor(element: HTMLElement, onUpdate: () => void, options: EditorOptions = {}): Editor {
   return new Editor({
     element,
     extensions: [
@@ -42,6 +48,7 @@ export function createEditor(element: HTMLElement, onUpdate: () => void): Editor
       ...textColor,
       MermaidDiagrams,
       TableOfContents,
+      Images.configure({ host: options.images ?? {} }),
       Markdown.configure({
         // Markdown has no underline or color syntax, so underline is stored as
         // <u>…</u> and text color as <span style="color: …">…</span>.
