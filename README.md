@@ -15,6 +15,7 @@ disk stays plain markdown.
 - Collapsible sections (expand/collapse), saved as `<details>` / `<summary>`
 - Mermaid diagrams: ` ```mermaid ` blocks are drawn as diagrams; click one to edit its source with a live preview
 - Table of contents: generated from the headings and kept up to date, saved as a linked list between `<!-- toc -->` markers
+- Images: drag and drop, paste, or pick one with the **🖼 Image** button; shown inline and saved to an `assets` folder next to the note
 - Links (toolbar or `Ctrl/Cmd+K`; `Ctrl/Cmd+click` opens a link)
 - Undo / redo
 - Uses your VS Code theme colors and fonts
@@ -110,6 +111,31 @@ and in the VS Code preview:
 The list is regenerated whenever the file is saved from the editor, so edits
 made to it by hand are replaced. Delete the block to remove it.
 
+### Images
+
+Images are shown inline, as they look in the rendered note. To add one:
+
+- **Drag an image file** into the editor. From your file manager, hold
+  <kbd>Shift</kbd> while dropping (VS Code otherwise opens the file in a new
+  tab). From VS Code's Explorer, also hold <kbd>Shift</kbd>.
+- **Paste** an image, e.g. a screenshot from the clipboard.
+- Click **🖼 Image** in the toolbar and pick one or more files.
+
+Image files are copied into an `assets` folder next to the note and linked with
+a relative path, so the note and its images move and commit together:
+
+```markdown
+![screenshot](assets/screenshot.png)
+```
+
+File names are cleaned up so they need no escaping (`My Photo (1).JPG` becomes
+`assets/My-Photo-1.jpg`), pasted screenshots get a timestamped name, and a name
+already taken by a different file gets a `-1`, `-2`… suffix (the same file is
+reused). An image that is already inside the note's folder is linked where it
+is rather than copied. Notes must be saved before images can be added, since
+an untitled note has no folder yet. Remote (`https://…`) and `data:` images in
+existing notes are shown too.
+
 ### A note on underline
 
 Markdown has no underline syntax. VsMarkdown stores underlined text as inline
@@ -168,4 +194,7 @@ Release, next to the Android APK; see [android/README.md](android/README.md#rele
 - Opening a file does not change it, but the first edit re-serializes the
   whole file, so unusual formatting (e.g. `*` list markers, `Setext` headings)
   is normalized to the editor's style.
-- Relative image paths are not supported yet.
+- Images can't be resized in the editor; markdown has no size syntax.
+- Images outside the note's folder and the open workspace can't be shown.
+- The Android app shows images by URL but can't add them yet, since it only
+  has access to the note file itself, not its folder.

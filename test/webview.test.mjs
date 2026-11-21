@@ -14,8 +14,16 @@ const html = `<!DOCTYPE html><html><head>
 <link rel="stylesheet" href="${pathToFileURL(join(root, 'dist/webview.css'))}">
 <script>
   window.sent = [];
-  window.acquireVsCodeApi = () => ({ postMessage: (m) => window.sent.push(m) });
-</script></head><body>
+  // Image requests get the answer queued in window.imageReplies (or none).
+  window.imageReplies = [];
+  window.acquireVsCodeApi = () => ({ postMessage: (m) => {
+    window.sent.push(m);
+    if (['saveImages', 'linkImages', 'pickImages'].includes(m.type)) {
+      const images = window.imageReplies.shift() ?? [];
+      setTimeout(() => window.postMessage({ type: 'images', id: m.id, images }, '*'), 10);
+    }
+  } });
+</script></head><body data-document-base="${pathToFileURL(outDir).href}/">
 <div id="toolbar"></div><div id="editor"></div>
 <script src="${pathToFileURL(join(root, 'dist/webview.js'))}"></script>
 </body></html>`;
@@ -391,6 +399,121 @@ await test('the toolbar inserts a table of contents once', async () => {
   // A selected table of contents is deleted like any block.
   await page.keyboard.press('Backspace');
   assert.equal(await page.locator('#editor nav.toc').count(), 0);
+  await page.waitForTimeout(400);
+});
+
+// --- Images -----------------------------------------------------------------
+
+mkdirSync(join(outDir, 'assets'), { recursive: true });
+const pngDataUrl = await page.evaluate(() => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 120;
+  canvas.height = 60;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffc83d';
+  ctx.fillRect(0, 0, 120, 60);
+  ctx.fillStyle = '#6b3e1f';
+  ctx.fillRect(20, 15, 80, 30);
+  return canvas.toDataURL('image/png');
+});
+const pngBytes = Buffer.from(pngDataUrl.split(',')[1], 'base64');
+writeFileSync(join(outDir, 'assets/monkey.png'), pngBytes);
+
+const setDoc = (text) => page.evaluate((t) => window.postMessage({ type: 'update', text: t }, '*'), text);
+
+await test('relative image paths render inline, resolved against the note folder', async () => {
+  await setDoc('# Images\n\nBefore ![A monkey](assets/monkey.png) after\n');
+  await page.waitForFunction(() => document.querySelector('#editor img[data-src]')?.complete);
+  const img = page.locator('#editor img[data-src]');
+  assert.equal(await img.getAttribute('alt'), 'A monkey');
+  assert.match(await img.getAttribute('src'), /^file:.*test-results\/assets\/monkey\.png$/);
+  assert.equal(await img.evaluate((el) => el.naturalWidth), 120);
+  // The image sits inside the paragraph, and the stored path is unchanged.
+  assert.equal(await page.locator('.ProseMirror > p img[data-src]').count(), 1);
+  assert.equal(await md(), '# Images\n\nBefore ![A monkey](assets/monkey.png) after');
+});
+
+await test('remote and data: images are left as they are', async () => {
+  await setDoc(`![remote](https://example.com/a.png)\n\n![inline](${pngDataUrl})\n`);
+  await page.waitForFunction(() => document.querySelectorAll('#editor img[data-src]').length === 2);
+  const srcs = await page.$$eval('#editor img[data-src]', (els) => els.map((el) => el.getAttribute('src')));
+  assert.equal(srcs[0], 'https://example.com/a.png');
+  assert.ok(srcs[1].startsWith('data:image/png'));
+  assert.ok((await md()).includes('![remote](https://example.com/a.png)'));
+});
+
+await test('dropping an image file sends it to the extension and inserts the saved path', async () => {
+  await setDoc('First paragraph\n\nSecond paragraph\n');
+  await page.waitForFunction(() => document.querySelector('#editor p')?.textContent === 'First paragraph');
+  await page.evaluate(() => window.imageReplies.push([{ src: 'assets/monkey.png', alt: 'monkey' }]));
+  const before = await page.evaluate(() => window.sent.length);
+  const target = page.locator('.ProseMirror > p').nth(1);
+  const box = await target.boundingBox();
+  await page.evaluate(({ bytes, x, y }) => {
+    const data = new DataTransfer();
+    data.items.add(new File([new Uint8Array(bytes)], 'monkey.png', { type: 'image/png' }));
+    const editor = document.querySelector('.ProseMirror');
+    for (const type of ['dragenter', 'dragover', 'drop']) {
+      editor.dispatchEvent(new DragEvent(type, { dataTransfer: data, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+    }
+  }, { bytes: [...pngBytes], x: box.x + box.width - 2, y: box.y + box.height / 2 });
+  await page.waitForFunction(() => document.querySelector('#editor img[data-src]')?.complete);
+  const request = await page.evaluate((n) => window.sent.slice(n).find((m) => m.type === 'saveImages'), before);
+  assert.equal(request.files.length, 1);
+  assert.equal(request.files[0].name, 'monkey.png');
+  assert.equal(request.files[0].type, 'image/png');
+  assert.equal(Object.keys(request.files[0].data).length, pngBytes.length);
+  assert.equal(await md(), 'First paragraph\n\nSecond paragraph![monkey](assets/monkey.png)');
+  await page.screenshot({ path: join(outDir, 'image-drop.png') });
+});
+
+await test('pasting an image file inserts it at the cursor', async () => {
+  await setDoc('Paste here\n');
+  await page.waitForFunction(() => document.querySelector('#editor p')?.textContent === 'Paste here');
+  await page.evaluate(() => window.__vsmarkdown.editor.commands.setTextSelection(7));
+  await page.evaluate(() => window.imageReplies.push([{ src: 'assets/image-1.png', alt: 'image 1' }]));
+  await page.evaluate((bytes) => {
+    const data = new DataTransfer();
+    data.items.add(new File([new Uint8Array(bytes)], 'image.png', { type: 'image/png' }));
+    document.querySelector('.ProseMirror').dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  }, [...pngBytes]);
+  await page.waitForFunction(() => document.querySelector('#editor img[data-src]'));
+  assert.equal(await md(), 'Paste ![image 1](assets/image-1.png)here');
+});
+
+await test('the Image button asks the extension for a file and inserts it', async () => {
+  await setDoc('Pick one\n');
+  await page.waitForFunction(() => document.querySelector('#editor p')?.textContent === 'Pick one');
+  await page.evaluate(() => window.__vsmarkdown.editor.commands.focus('end'));
+  await page.evaluate(() => window.imageReplies.push([{ src: 'assets/monkey.png', alt: 'monkey' }]));
+  await page.click('button[title="Insert image"]');
+  await page.waitForFunction(() => document.querySelector('#editor img[data-src]')?.complete);
+  assert.equal(await page.evaluate(() => window.sent.at(-1).type === 'pickImages' || window.sent.some((m) => m.type === 'pickImages')), true);
+  assert.equal(await md(), 'Pick one![monkey](assets/monkey.png)');
+  await page.waitForTimeout(400);
+  assert.equal(await lastEdit(), 'Pick one![monkey](assets/monkey.png)\n');
+});
+
+await test('a cancelled pick inserts nothing', async () => {
+  await page.click('button[title="Insert image"]');
+  await page.waitForTimeout(100);
+  assert.equal(await page.locator('#editor img[data-src]').count(), 1);
+});
+
+await test('dragging an image file from the explorer (uri-list) links it', async () => {
+  await setDoc('Link\n');
+  await page.waitForFunction(() => document.querySelector('#editor p')?.textContent === 'Link');
+  await page.evaluate(() => window.imageReplies.push([{ src: 'pics/cat.png', alt: 'cat' }]));
+  const box = await page.locator('.ProseMirror > p').boundingBox();
+  await page.evaluate(({ x, y }) => {
+    const data = new DataTransfer();
+    data.setData('text/uri-list', 'file:///notes/pics/cat.png');
+    document.querySelector('.ProseMirror').dispatchEvent(new DragEvent('drop', { dataTransfer: data, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+  }, { x: box.x + box.width - 2, y: box.y + box.height / 2 });
+  await page.waitForFunction(() => document.querySelector('#editor img[data-src]'));
+  const request = await page.evaluate(() => window.sent.filter((m) => m.type === 'linkImages').at(-1));
+  assert.deepEqual(request.uris, ['file:///notes/pics/cat.png']);
+  assert.equal(await md(), 'Link![cat](pics/cat.png)');
   await page.waitForTimeout(400);
 });
 

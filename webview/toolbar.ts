@@ -2,6 +2,7 @@ import type { Editor } from '@tiptap/core';
 import { textColors, toHexColor } from './color';
 import { MERMAID_SAMPLE } from './mermaid';
 import { findToc, insertOrSelectToc } from './toc';
+import { canAddImages, pickAndInsertImages } from './image';
 
 interface ButtonSpec {
   label: string;
@@ -10,6 +11,8 @@ interface ButtonSpec {
   run: (editor: Editor) => void;
   isActive?: (editor: Editor) => boolean;
   isEnabled?: (editor: Editor) => boolean;
+  /** Checked once, when the toolbar is built. */
+  isVisible?: (editor: Editor) => boolean;
 }
 
 export interface ToolbarOptions {
@@ -56,6 +59,13 @@ const groups: ButtonSpec[][] = [
       run: (e) => e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
       isActive: (e) => e.isActive('table'),
       isEnabled: (e) => e.can().insertTable({ rows: 3, cols: 3, withHeaderRow: true }),
+    },
+    {
+      label: '🖼 Image',
+      title: 'Insert image',
+      run: (e) => void pickAndInsertImages(e),
+      isEnabled: (e) => !e.isActive('codeBlock'),
+      isVisible: (e) => canAddImages(e),
     },
     {
       label: '◇ Diagram',
@@ -113,7 +123,7 @@ export function buildToolbar(root: HTMLElement, editor: Editor, options: Toolbar
   });
   root.append(group(select));
 
-  const makeButtons = (specs: ButtonSpec[]) => specs.map((spec) => {
+  const makeButtons = (specs: ButtonSpec[]) => specs.filter((spec) => spec.isVisible?.(editor) ?? true).map((spec) => {
     const button = makeButton(spec.label, spec.title, spec.className, () => spec.run(editor));
     refreshers.push(() => {
       if (spec.isActive) {
