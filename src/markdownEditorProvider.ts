@@ -1,10 +1,14 @@
 import * as vscode from 'vscode';
+import { documentFolder, type ImageFile, type InsertedImage, linkImageUris, pickImages, saveImageFiles } from './images';
 
 /** Messages sent from the webview to the extension. */
 type WebviewMessage =
   | { type: 'ready' }
   | { type: 'edit'; text: string }
-  | { type: 'openLink'; href: string };
+  | { type: 'openLink'; href: string }
+  | { type: 'saveImages'; id: number; files: ImageFile[] }
+  | { type: 'linkImages'; id: number; uris: string[] }
+  | { type: 'pickImages'; id: number };
 
 /**
  * Custom text editor that renders a markdown file in a WYSIWYG webview.
@@ -32,14 +36,31 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
     panel: vscode.WebviewPanel,
   ): Promise<void> {
     const mediaRoot = vscode.Uri.joinPath(this.context.extensionUri, 'dist');
-    panel.webview.options = { enableScripts: true, localResourceRoots: [mediaRoot] };
-    panel.webview.html = this.getHtml(panel.webview, mediaRoot);
+    // The note's folder and the workspace are readable so its images can be shown.
+    const folder = documentFolder(document);
+    const workspaceRoots = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri);
+    panel.webview.options = {
+      enableScripts: true,
+      localResourceRoots: [mediaRoot, ...workspaceRoots, ...(folder ? [folder] : [])],
+    };
+    panel.webview.html = this.getHtml(panel.webview, mediaRoot, folder);
 
     // Text we last wrote to the document ourselves, so we don't echo it back.
     let pendingText: string | undefined;
 
     const sendDocument = () => {
       void panel.webview.postMessage({ type: 'update', text: normalizeEol(document.getText()) });
+    };
+
+    // Answers an image request; the webview inserts whatever comes back.
+    const reply = (id: number, work: () => Promise<InsertedImage[]>) => {
+      work().then(
+        (images) => panel.webview.postMessage({ type: 'images', id, images }),
+        (error: unknown) => {
+          void vscode.window.showErrorMessage(`Could not add the image: ${error instanceof Error ? error.message : String(error)}`);
+          void panel.webview.postMessage({ type: 'images', id, images: [] });
+        },
+      );
     };
 
     const trackActive = () => {
@@ -73,6 +94,15 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
           case 'openLink':
             await this.openLink(document, message.href);
             break;
+          case 'saveImages':
+            reply(message.id, () => saveImageFiles(document, message.files));
+            break;
+          case 'linkImages':
+            reply(message.id, () => linkImageUris(document, message.uris.map((u) => vscode.Uri.parse(u))));
+            break;
+          case 'pickImages':
+            reply(message.id, () => pickImages(document));
+            break;
         }
       }),
     ];
@@ -102,10 +132,12 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
     }
   }
 
-  private getHtml(webview: vscode.Webview, mediaRoot: vscode.Uri): string {
+  private getHtml(webview: vscode.Webview, mediaRoot: vscode.Uri, folder: vscode.Uri | undefined): string {
     const scriptUri = webview.asWebviewUri(vscode.Uri.joinPath(mediaRoot, 'webview.js'));
     const styleUri = webview.asWebviewUri(vscode.Uri.joinPath(mediaRoot, 'webview.css'));
     const nonce = getNonce();
+    // Relative image paths in the note are resolved against this.
+    const documentBase = folder ? `${webview.asWebviewUri(folder).toString().replace(/\/$/, '')}/` : '';
 
     return /* html */ `<!DOCTYPE html>
 <html lang="en">
@@ -116,7 +148,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
   <link href="${styleUri}" rel="stylesheet">
   <title>VsMarkdown</title>
 </head>
-<body>
+<body data-document-base="${escapeAttribute(documentBase)}">
   <div id="toolbar" role="toolbar" aria-label="Formatting"></div>
   <div id="editor"></div>
   <script nonce="${nonce}" src="${scriptUri}"></script>
@@ -128,6 +160,10 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 /** The webview always works with LF; VS Code keeps the file's own line endings on write. */
 function normalizeEol(text: string): string {
   return text.replace(/\r\n/g, '\n');
+}
+
+function escapeAttribute(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 }
 
 function getNonce(): string {
