@@ -1,18 +1,21 @@
-import { Extension } from '@tiptap/core';
+import { Extension, textblockTypeInputRule } from '@tiptap/core';
+import CodeBlock from '@tiptap/extension-code-block';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 
-// Mermaid diagrams, stored the way GitHub renders them: a fenced code block
-// with the language "mermaid".
+// Mermaid diagrams, stored as a ::: container block:
 //
-//   ```mermaid
+//   :::mermaid
 //   flowchart TD
 //     A --> B
-//   ```
+//   :::
 //
-// They stay ordinary code blocks in the editor, so the markdown round-trips
-// unchanged. A decoration draws the diagram under each one and hides the
+// GitHub-style fenced blocks (```mermaid … ```) are read as diagrams too, and
+// are rewritten in the ::: form when the file is saved.
+//
+// In the editor a diagram is an ordinary code block with the language
+// "mermaid". A decoration draws the diagram under each one and hides the
 // source until the cursor is in it: click a diagram to edit its source, with
 // a live preview underneath.
 //
@@ -222,6 +225,119 @@ export const MermaidDiagrams = Extension.create({
         props: {
           decorations: (state) => mermaidKey.getState(state),
         },
+      }),
+    ];
+  },
+});
+
+// ---- Markdown: the :::mermaid container ----
+
+// The parts of markdown-it used here (tiptap-markdown bundles markdown-it).
+type StateBlock = {
+  src: string;
+  bMarks: number[];
+  eMarks: number[];
+  tShift: number[];
+  sCount: number[];
+  blkIndent: number;
+  line: number;
+  push(type: string, tag: string, nesting: number): { info: string; content: string; markup: string; map: [number, number] | null };
+  getLines(begin: number, end: number, indent: number, keepLastLF: boolean): string;
+};
+type BlockRule = (state: StateBlock, startLine: number, endLine: number, silent: boolean) => boolean;
+type MarkdownIt = {
+  set(options: Record<string, unknown>): void;
+  block: { ruler: { before(name: string, ruleName: string, rule: BlockRule, options?: { alt: string[] }): void } };
+  __mermaidContainer?: boolean;
+};
+
+const OPEN_RE = /^:::\s*mermaid\s*$/i;
+const CLOSE_RE = /^:::\s*$/;
+
+// A markdown-it block rule that reads :::mermaid … ::: as a fence with the
+// language "mermaid", so it becomes the same code block as ```mermaid.
+function mermaidContainerRule(state: StateBlock, startLine: number, endLine: number, silent: boolean): boolean {
+  if (state.sCount[startLine] - state.blkIndent >= 4) {
+    return false;
+  }
+  const lineText = (line: number) => state.src.slice(state.bMarks[line] + state.tShift[line], state.eMarks[line]);
+  if (!OPEN_RE.test(lineText(startLine))) {
+    return false;
+  }
+  if (silent) {
+    return true;
+  }
+  // Like an unclosed ``` fence, an unclosed block runs to the end of the document.
+  let nextLine = startLine + 1;
+  let closed = false;
+  for (; nextLine < endLine; nextLine++) {
+    if (state.sCount[nextLine] < state.blkIndent && lineText(nextLine) !== '') {
+      break;
+    }
+    if (state.sCount[nextLine] - state.blkIndent < 4 && CLOSE_RE.test(lineText(nextLine))) {
+      closed = true;
+      break;
+    }
+  }
+  const token = state.push('fence', 'code', 0);
+  token.info = 'mermaid';
+  token.content = state.getLines(startLine + 1, nextLine, state.sCount[startLine], true);
+  token.markup = ':::';
+  token.map = [startLine, nextLine + (closed ? 1 : 0)];
+  state.line = nextLine + (closed ? 1 : 0);
+  return true;
+}
+
+type SerializerState = {
+  write(text: string): void;
+  text(text: string, escape?: boolean): void;
+  ensureNewLine(): void;
+  closeBlock(node: unknown): void;
+};
+
+// The editor's code block: saves Mermaid diagrams as :::mermaid … ::: and
+// everything else as a ``` fence, as before.
+export const MermaidCodeBlock = CodeBlock.extend({
+  addStorage() {
+    const languageClassPrefix = this.options.languageClassPrefix ?? 'language-';
+    return {
+      markdown: {
+        serialize(state: SerializerState, node: PMNode) {
+          const language = String(node.attrs.language ?? '');
+          const mermaid = language.toLowerCase() === 'mermaid';
+          state.write(mermaid ? ':::mermaid\n' : '```' + language + '\n');
+          state.text(node.textContent, false);
+          state.ensureNewLine();
+          state.write(mermaid ? ':::' : '```');
+          state.closeBlock(node);
+        },
+        parse: {
+          setup(markdownit: MarkdownIt) {
+            markdownit.set({ langPrefix: languageClassPrefix });
+            // setup runs before every parse; add the rule once.
+            if (!markdownit.__mermaidContainer) {
+              markdownit.__mermaidContainer = true;
+              markdownit.block.ruler.before('fence', 'mermaid_container', mermaidContainerRule, {
+                alt: ['paragraph', 'reference', 'blockquote', 'list'],
+              });
+            }
+          },
+          updateDOM(element: HTMLElement) {
+            element.innerHTML = element.innerHTML.replace(/\n<\/code><\/pre>/g, '</code></pre>');
+          },
+        },
+      },
+    };
+  },
+
+  addInputRules() {
+    return [
+      ...(this.parent?.() ?? []),
+      // Typing :::mermaid and Enter (or a space) starts an empty diagram.
+      textblockTypeInputRule({
+        find: /^:::mermaid[\s\n]$/i,
+        type: this.type,
+        getAttributes: () => ({ language: 'mermaid' }),
       }),
     ];
   },

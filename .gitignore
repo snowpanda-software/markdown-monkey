@@ -2,5 +2,3 @@ node_modules/
 dist/
 *.vsix
 test-results/
-android/key-password.txt
-android/markdown-monkey.jks
