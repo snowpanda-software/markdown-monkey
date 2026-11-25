@@ -297,7 +297,7 @@ await test('Enter in a cell adds a line break, saved as <br>', async () => {
 });
 
 await test('mermaid blocks round-trip and render as diagrams', async () => {
-  const text = '# Flow\n\n```mermaid\nflowchart LR\n  A[One] --> B[Two]\n```\n\nAfter';
+  const text = '# Flow\n\n:::mermaid\nflowchart LR\n  A[One] --> B[Two]\n:::\n\nAfter';
   await page.evaluate((t) => {
     const { editor } = window.__vsmarkdown;
     editor.commands.setContent(t, { emitUpdate: false });
@@ -317,7 +317,7 @@ await test('clicking a diagram edits its source with a live preview', async () =
   assert.equal(await page.isDisabled('button[title="Insert Mermaid diagram"]'), true);
   await page.keyboard.type('\n  B --> C[Three]');
   await page.waitForFunction(() => document.querySelector('#editor .mermaid-diagram svg')?.textContent.includes('Three'), null, { timeout: 15000 });
-  assert.equal((await md()).trim(), '# Flow\n\n```mermaid\nflowchart LR\n  A[One] --> B[Two]\n  B --> C[Three]\n```\n\nAfter');
+  assert.equal((await md()).trim(), '# Flow\n\n:::mermaid\nflowchart LR\n  A[One] --> B[Two]\n  B --> C[Three]\n:::\n\nAfter');
   // Mermaid labels are HTML paragraphs too, so pick the document's own.
   await page.click('#editor .ProseMirror > p');
   // The editor picks up a click's selection asynchronously.
@@ -327,9 +327,33 @@ await test('clicking a diagram edits its source with a live preview', async () =
 });
 
 await test('invalid mermaid shows an error instead of a diagram', async () => {
-  await page.evaluate(() => window.__vsmarkdown.editor.commands.setContent('```mermaid\nflowchart LR\n  A --> \n```', { emitUpdate: false }));
+  await page.evaluate(() => window.__vsmarkdown.editor.commands.setContent(':::mermaid\nflowchart LR\n  A --> \n:::', { emitUpdate: false }));
   await page.waitForSelector('#editor .mermaid-error', { timeout: 15000 });
   assert.match(await page.textContent('#editor .mermaid-error'), /Diagram error/);
+});
+
+await test('```mermaid fences are read as diagrams and saved as :::mermaid', async () => {
+  await page.evaluate(() => window.__vsmarkdown.editor.commands.setContent('```mermaid\nflowchart LR\n  A --> B\n```\n\nText', { emitUpdate: false }));
+  assert.equal((await md()).trim(), ':::mermaid\nflowchart LR\n  A --> B\n:::\n\nText');
+  assert.equal(await page.locator('#editor pre.mermaid-source').count(), 1);
+});
+
+await test('other code blocks still use ``` fences', async () => {
+  const text = '```js\nconst a = 1;\n```\n\n:::note not a diagram :::';
+  await page.evaluate((t) => window.__vsmarkdown.editor.commands.setContent(t, { emitUpdate: false }), text);
+  assert.equal((await md()).trim(), text);
+  assert.equal(await page.locator('#editor pre.mermaid-source').count(), 0);
+});
+
+await test('typing :::mermaid starts a diagram', async () => {
+  await page.evaluate(() => {
+    const { editor } = window.__vsmarkdown;
+    editor.commands.setContent('', { emitUpdate: false });
+    editor.commands.focus();
+  });
+  await page.keyboard.type(':::mermaid\nflowchart LR\n  X --> Y');
+  assert.equal((await md()).trim(), ':::mermaid\nflowchart LR\n  X --> Y\n:::');
+  await page.waitForTimeout(400);
 });
 
 await test('the toolbar inserts a sample diagram', async () => {
@@ -339,7 +363,7 @@ await test('the toolbar inserts a sample diagram', async () => {
     editor.commands.setTextSelection(6);
   });
   await page.click('button[title="Insert Mermaid diagram"]');
-  assert.match(await md(), /^Intro\n\n```mermaid\nflowchart TD\n/);
+  assert.match(await md(), /^Intro\n\n:::mermaid\nflowchart TD\n[\s\S]*\n:::$/);
   await page.waitForSelector('#editor .mermaid-diagram svg', { timeout: 15000 });
   await page.screenshot({ path: join(outDir, 'mermaid.png') });
   await page.waitForTimeout(400);

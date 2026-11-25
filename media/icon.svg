@@ -1,6 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="13 11.5 82 82" width="512" height="512">
-  <!-- Markdown Monkey icon source. media/icon.png is this file rendered at 128x128.
-       The Android launcher uses the same artwork, in res/drawable/ic_launcher_foreground.xml. -->
+  <!-- Markdown Monkey icon source. media/icon.png is this file rendered at 128x128. -->
   <defs><clipPath id="shape"><rect x="13" y="11.5" width="82" height="82" rx="18"/></clipPath></defs>
   <g clip-path="url(#shape)">
   <rect x="0" y="0" width="108" height="108" fill="#FFC83D"/>
