@@ -5,6 +5,10 @@
   "version": "0.1.0",
   "publisher": "lucschulz",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/snowpanda-software/markdown-monkey.git"
+  },
   "icon": "media/icon.png",
   "engines": {
     "vscode": "^1.85.0"
@@ -77,12 +81,11 @@
     "typecheck": "tsc --noEmit",
     "test": "node test/webview.test.mjs",
     "package": "npm run build -- --production && vsce package --no-dependencies",
-    "vscode:prepublish": "npm run build -- --production",
-    "build:android-web": "node android/web/build.mjs",
-    "test:android": "node test/android.test.mjs"
+    "vscode:prepublish": "npm run build -- --production"
   },
   "devDependencies": {
     "@tiptap/core": "^3.32.0",
+    "@tiptap/extension-code-block": "^3.32.0",
     "@tiptap/extension-details": "^3.32.0",
     "@tiptap/extension-image": "^3.32.0",
     "@tiptap/extension-list": "^3.32.0",
