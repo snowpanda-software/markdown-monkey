@@ -1,6 +1,6 @@
 # VsMarkdown
 
-A simple WYSIWYG markdown editor for Visual Studio Code. Open any `.md` file and
+A simple WYSIWYG markdown editor extension for Visual Studio Code. Open any `.md` file and
 edit it as formatted text, with a toolbar for the common options. The file on
 disk stays plain markdown.
 
@@ -13,7 +13,7 @@ disk stays plain markdown.
 - Quotes, code blocks and horizontal rules
 - Tables: insert, add/remove rows and columns, saved as GitHub-flavored markdown tables
 - Collapsible sections (expand/collapse), saved as `<details>` / `<summary>`
-- Mermaid diagrams: ` ```mermaid ` blocks are drawn as diagrams; click one to edit its source with a live preview
+- Mermaid diagrams: `:::mermaid` blocks are drawn as diagrams; click one to edit its source with a live preview
 - Table of contents: generated from the headings and kept up to date, saved as a linked list between `<!-- toc -->` markers
 - Images: drag and drop, paste, or pick one with the **🖼 Image** button; shown inline and saved to an `assets` folder next to the note
 - Links (toolbar or `Ctrl/Cmd+K`; `Ctrl/Cmd+click` opens a link)
@@ -77,15 +77,20 @@ change to the file.
 ### Mermaid diagrams
 
 The **◇ Diagram** button inserts a sample [Mermaid](https://mermaid.js.org)
-flowchart; typing ` ```mermaid ` on a new line starts an empty one. A diagram
-is saved as a fenced code block, which GitHub also draws as a diagram:
+flowchart; typing `:::mermaid` on a new line and pressing `Enter` starts an
+empty one. A diagram is saved as a `:::mermaid` block closed by `:::`:
 
-````markdown
-```mermaid
+```markdown
+:::mermaid
 flowchart TD
   A[Start] --> B[End]
+:::
 ```
-````
+
+GitHub-style ` ```mermaid ` fenced blocks in existing files are shown as
+diagrams too, and are rewritten in the `:::mermaid` form the next time the
+file is saved from the editor. Note that GitHub itself only draws ` ```mermaid `
+blocks, so on github.com a `:::mermaid` block shows as plain text.
 
 The editor shows the drawing and hides the source. Click the diagram to edit
 the source, with the drawing updating underneath as you type; mistakes show an
@@ -104,7 +109,7 @@ and in the VS Code preview:
 ```markdown
 <!-- toc -->
 - [Install](#install)
-  - [On Android](#on-android)
+  - [On Windows](#on-windows)
 <!-- tocstop -->
 ```
 
@@ -149,6 +154,18 @@ Markdown has no color syntax either, so colored text is stored as inline HTML:
 The VS Code preview and most renderers show the color; GitHub strips inline
 styles, so on github.com the text appears in the normal color.
 
+## Installation
+
+Download `markdown-monkey-<version>.vsix` from the repository's
+[Releases](https://github.com/snowpanda-software/markdown-monkey/releases) page, then in VS Code run *Extensions: Install from
+VSIX…* and pick the file. Or from a terminal:
+
+```sh
+code --install-extension markdown-monkey-<version>.vsix
+```
+
+Requires VS Code 1.85 or newer.
+
 ## Usage
 
 - Click the **Open in WYSIWYG Editor** button in the title bar of a markdown file,
@@ -156,11 +173,6 @@ styles, so on github.com the text appears in the normal color.
 - *Reopen Editor With…* → *VsMarkdown WYSIWYG* also works. To make it the default
   for markdown files, choose *Configure default editor for '*.md'…* in that picker.
 - Use the **Open Markdown Source** button to switch back to the plain text view.
-
-## Android app
-
-The same editor is also available as a standalone Android app that saves
-documents as `.md` and exports them as PDF. See [android/README.md](android/README.md).
 
 ## Development
 
@@ -170,21 +182,27 @@ npm run build       # bundle extension + webview into dist/
 npm run watch       # rebuild on change
 npm run typecheck
 npm test            # headless browser tests for the editor webview
-npm run build:android-web && npm run test:android   # same for the Android editor page
 npm run package     # produce vsmarkdown-<version>.vsix
 ```
 
 Press `F5` in VS Code to launch an Extension Development Host.
-Install a packaged build with *Extensions: Install from VSIX…*. Pushing a
-version tag (e.g. `v0.2.0`) also builds the `.vsix` and attaches it to a GitHub
-Release, next to the Android APK; see [android/README.md](android/README.md#release-builds).
+Install a packaged build with *Extensions: Install from VSIX…*.
+
+### Releases
+
+Pushing a version tag (e.g. `v0.2.0`) runs the *Release* workflow, which sets
+the extension version from the tag, builds `markdown-monkey-<version>.vsix` and
+attaches it to a GitHub Release for that tag. Tags with a suffix such as
+`v0.2.0-beta.1` are published as pre-releases. An existing tag can be rebuilt
+from the Actions tab with *Run workflow*.
 
 ### How it works
 
 - `src/markdownEditorProvider.ts` registers a `CustomTextEditorProvider` for
   `*.md` / `*.markdown`. The `TextDocument` is the source of truth, so save,
   dirty state, hot exit and git all behave like the normal text editor.
-- `webview/` is the editor UI (`editor.ts` holds the setup shared with the Android app), built on [Tiptap](https://tiptap.dev) with
+- `webview/` is the editor UI (`main.ts` talks to the extension, `editor.ts`
+  sets up the editor), built on [Tiptap](https://tiptap.dev) with
   [tiptap-markdown](https://github.com/aguingand/tiptap-markdown) for parsing and
   serializing markdown. Edits are sent back to the extension as markdown
   (debounced) and applied to the document.
@@ -196,5 +214,3 @@ Release, next to the Android APK; see [android/README.md](android/README.md#rele
   is normalized to the editor's style.
 - Images can't be resized in the editor; markdown has no size syntax.
 - Images outside the note's folder and the open workspace can't be shown.
-- The Android app shows images by URL but can't add them yet, since it only
-  has access to the note file itself, not its folder.

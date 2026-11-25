@@ -1,8 +1,7 @@
 name: Release
 
-# Pushing a tag such as v0.2.0 builds a release APK and the VS Code extension
-# (.vsix) and attaches both to a GitHub Release for that tag (created if it
-# doesn't exist yet).
+# Pushing a tag such as v0.2.0 builds the VS Code extension (.vsix) and
+# attaches it to a GitHub Release for that tag (created if it doesn't exist yet).
 on:
   push:
     tags: ['v*']
@@ -19,84 +18,6 @@ concurrency:
   group: release-${{ github.event.inputs.tag || github.ref_name }}
 
 jobs:
-  apk:
-    runs-on: ubuntu-latest
-    env:
-      TAG: ${{ github.event.inputs.tag || github.ref_name }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ env.TAG }}
-
-      - name: Version from tag
-        run: |
-          name="${TAG#v}"
-          # v1.2.3 -> versionCode 1002003 (pre-release suffixes like -beta.1 are ignored).
-          if [[ "$name" =~ ^([0-9]+)\.([0-9]+)(\.([0-9]+))? ]]; then
-            code=$(( BASH_REMATCH[1] * 1000000 + BASH_REMATCH[2] * 1000 + ${BASH_REMATCH[4]:-0} ))
-          else
-            echo "::error::Tag '$TAG' doesn't look like vMAJOR.MINOR.PATCH"
-            exit 1
-          fi
-          echo "VERSION_NAME=$name" >> "$GITHUB_ENV"
-          echo "VERSION_CODE=$code" >> "$GITHUB_ENV"
-          echo "versionName $name, versionCode $code"
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
-
-      - name: Decode signing key
-        env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
-            echo "::warning::Signing secrets are not set, so the release APK will be unsigned and can't be installed. See android/README.md, 'Release builds'."
-            echo "SIGNED=false" >> "$GITHUB_ENV"
-            exit 0
-          fi
-          keystore="$RUNNER_TEMP/release.jks"
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
-          {
-            echo "ANDROID_KEYSTORE_FILE=$keystore"
-            echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
-            echo "ANDROID_KEY_ALIAS=$KEY_ALIAS"
-            # A PKCS12 keystore (keytool's default) uses the store password for the key.
-            echo "ANDROID_KEY_PASSWORD=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
-            echo "SIGNED=true"
-          } >> "$GITHUB_ENV"
-
-      - name: Build release APK
-        working-directory: android
-        run: ./gradlew assembleRelease -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME" --stacktrace
-
-      - name: Rename APK
-        run: |
-          src=$(ls android/app/build/outputs/apk/release/*.apk | head -n1)
-          if [ "$SIGNED" = true ]; then
-            dest="markdown-monkey-$VERSION_NAME.apk"
-          else
-            dest="markdown-monkey-$VERSION_NAME-unsigned.apk"
-          fi
-          cp "$src" "$dest"
-          echo "APK=$dest" >> "$GITHUB_ENV"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: release-apk
-          path: ${{ env.APK }}
-
   vsix:
     runs-on: ubuntu-latest
     env:
@@ -123,7 +44,7 @@ jobs:
         run: |
           vsix="markdown-monkey-$VERSION_NAME.vsix"
           npm run build -- --production
-          # package.json has no "repository" field, so tell vsce where README links point.
+          # Point README links at this tag rather than the default branch.
           base="${{ github.server_url }}/${{ github.repository }}"
           npx vsce package --no-dependencies \
             --baseContentUrl "$base/blob/$TAG/" \
@@ -137,7 +58,7 @@ jobs:
           path: ${{ env.VSIX }}
 
   publish:
-    needs: [apk, vsix]
+    needs: vsix
     runs-on: ubuntu-latest
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}

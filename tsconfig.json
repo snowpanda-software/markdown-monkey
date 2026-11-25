@@ -10,5 +10,5 @@
     "noEmit": true,
     "types": ["node", "vscode"]
   },
-  "include": ["src", "webview", "android/web"]
+  "include": ["src", "webview"]
 }

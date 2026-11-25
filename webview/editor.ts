@@ -5,11 +5,11 @@ import { Markdown } from 'tiptap-markdown';
 import { collapsibleSections } from './details';
 import { tables } from './table';
 import { textColor } from './color';
-import { MermaidDiagrams } from './mermaid';
+import { MermaidCodeBlock, MermaidDiagrams } from './mermaid';
 import { TableOfContents } from './toc';
 import { Images, type ImageHost } from './image';
 
-// Editor setup shared by the VS Code webview and the Android app.
+// Editor setup for the VS Code webview.
 
 // tiptap-markdown only tracks "tight" (no blank lines between items) for bullet
 // and ordered lists; give task lists the same attribute so they round-trip.
@@ -39,7 +39,10 @@ export function createEditor(element: HTMLElement, onUpdate: () => void, options
       StarterKit.configure({
         heading: { levels: [1, 2, 3, 4, 5, 6] },
         link: { openOnClick: false, autolink: true },
+        // Replaced by MermaidCodeBlock, which saves diagrams as :::mermaid.
+        codeBlock: false,
       }),
+      MermaidCodeBlock,
       TaskList,
       TaskItem.configure({ nested: true }),
       TightTaskLists,
