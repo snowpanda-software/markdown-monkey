@@ -1,5 +1,6 @@
 import { createEditor, ensureTrailingNewline, getMarkdown as serialize } from './editor';
 import { buildToolbar } from './toolbar';
+import { parseDiagram, serializeDiagram } from './diagrams';
 import type { ImageHost, InsertedImage } from './image';
 
 interface VsCodeApi {
@@ -124,4 +125,4 @@ buildToolbar(document.getElementById('toolbar')!, editor);
 vscode.postMessage({ type: 'ready' });
 
 // Exposed for automated tests.
-(window as any).__vsmarkdown = { editor, getMarkdown, flushEdit };
+(window as any).__vsmarkdown = { editor, getMarkdown, flushEdit, diagrams: { parseDiagram, serializeDiagram } };
