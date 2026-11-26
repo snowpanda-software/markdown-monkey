@@ -310,8 +310,9 @@ await test('mermaid blocks round-trip and render as diagrams', async () => {
   assert.equal(await page.isVisible('#editor pre.mermaid-source'), false);
 });
 
-await test('clicking a diagram edits its source with a live preview', async () => {
-  await page.click('#editor .mermaid-diagram');
+await test('the Source button edits the diagram source with a live preview', async () => {
+  await page.hover('#editor .mermaid-diagram');
+  await page.click('#editor .mermaid-actions button:has-text("Source")');
   assert.equal(await page.isVisible('#editor pre.mermaid-source'), true);
   // No nesting a diagram inside a diagram's source.
   assert.equal(await page.isDisabled('button[title="Insert Mermaid diagram"]'), true);
@@ -323,6 +324,169 @@ await test('clicking a diagram edits its source with a live preview', async () =
   // The editor picks up a click's selection asynchronously.
   await page.waitForFunction(() => !document.querySelector('#editor pre.is-editing'));
   assert.equal(await page.isVisible('#editor pre.mermaid-source'), false);
+  await page.waitForTimeout(400);
+});
+
+const parseRoundTrip = (src) => page.evaluate((s) => {
+  const { parseDiagram, serializeDiagram } = window.__vsmarkdown.diagrams;
+  const model = parseDiagram(s);
+  return { model, text: model && serializeDiagram(model) };
+}, src);
+
+await test('flowchart source is read into nodes, links and subgraphs', async () => {
+  const { model, text } = await parseRoundTrip([
+    'flowchart LR',
+    '  A[Start] -->|go| B{Ok?}',
+    '  B -- yes --> C((Done)) & D[("Store")]',
+    '  B -.-> A',
+    '  subgraph S1 [Group one]',
+    '    E>Flag] ==> F[[Sub]]',
+    '  end',
+    '  classDef hot fill:#f00',
+    '  A:::hot',
+    '  %% a comment',
+  ].join('\n'));
+  assert.equal(model.direction, 'LR');
+  assert.deepEqual(model.nodes.map((n) => [n.id, n.label, n.shape, n.group]), [
+    ['A', 'Start', 'rect', undefined], ['B', 'Ok?', 'rhombus', undefined], ['C', 'Done', 'circle', undefined],
+    ['D', 'Store', 'cylinder', undefined], ['E', 'Flag', 'asymmetric', 'S1'], ['F', 'Sub', 'subroutine', 'S1'],
+  ]);
+  assert.deepEqual(model.edges.map((e) => [e.from, e.arrow, e.to, e.label]), [
+    ['A', '-->', 'B', 'go'], ['B', '-->', 'C', 'yes'], ['B', '-->', 'D', 'yes'], ['B', '-.->', 'A', undefined], ['E', '==>', 'F', undefined],
+  ]);
+  assert.equal(model.nodes[0].classes, 'hot');
+  assert.deepEqual(model.extra, ['classDef hot fill:#f00', '%% a comment']);
+  // Writing it back and reading it again gives the same model.
+  const again = await parseRoundTrip(text);
+  assert.deepEqual(again.model, model);
+  assert.equal(again.text, text);
+});
+
+await test('ER source is read into entities, attributes and relationships', async () => {
+  const { model, text } = await parseRoundTrip([
+    'erDiagram',
+    '  CUSTOMER ||--o{ ORDER : places',
+    '  ORDER ||--|{ LINE-ITEM : contains',
+    '  CUSTOMER }|..|{ DELIVERY-ADDRESS : "uses for shipping"',
+    '  CUSTOMER {',
+    '    string name PK "full name"',
+    '    int age',
+    '  }',
+    '  p[Person] {',
+    '    varchar(255) email UK, FK',
+    '  }',
+  ].join('\n'));
+  assert.deepEqual(model.entities.map((e) => e.name), ['CUSTOMER', 'ORDER', 'LINE-ITEM', 'DELIVERY-ADDRESS', 'p']);
+  assert.deepEqual(model.entities[0].attributes, [{ type: 'string', name: 'name', keys: ['PK'], comment: 'full name' }, { type: 'int', name: 'age', keys: [] }]);
+  assert.equal(model.entities[4].alias, 'Person');
+  assert.deepEqual(model.entities[4].attributes[0].keys, ['UK', 'FK']);
+  assert.deepEqual(model.relationships[2], { from: 'CUSTOMER', to: 'DELIVERY-ADDRESS', fromCardinality: 'oneOrMore', identifying: false, toCardinality: 'oneOrMore', label: 'uses for shipping' });
+  assert.deepEqual(model.extra, []);
+  // Entities without attributes are declared by their relationships, so they come after.
+  const again = await parseRoundTrip(text);
+  const byName = (m) => ({ ...m, entities: [...m.entities].sort((a, b) => a.name.localeCompare(b.name)) });
+  assert.deepEqual(byName(again.model), byName(model));
+  assert.equal((await parseRoundTrip(again.text)).text, again.text);
+});
+
+await test('other diagram types have no visual editor', async () => {
+  assert.equal((await parseRoundTrip('sequenceDiagram\n  A->>B: hi')).model, null);
+});
+
+const openDiagram = async (source) => {
+  await page.evaluate((t) => {
+    document.querySelector('.de-overlay')?.remove();
+    const { editor } = window.__vsmarkdown;
+    editor.commands.setContent(t, { emitUpdate: false });
+    editor.commands.setTextSelection(1);
+  }, `Intro\n\n:::mermaid\n${source}\n:::\n\nAfter`);
+  await page.waitForSelector('#editor .mermaid-diagram svg', { timeout: 15000 });
+  await page.click('#editor .mermaid-diagram svg');
+  await page.waitForSelector('.de-canvas svg g.node', { timeout: 15000 });
+};
+const diagramSource = async () => (await md()).match(/:::mermaid\n([\s\S]*?)\n:::/)?.[1];
+const canvasNode = (id) => page.locator(`.de-canvas g.node[id*="-flowchart-${id}-"], .de-canvas g.node[id*="-entity-${id}-"]`).first();
+
+await test('clicking a flowchart opens the visual editor; nodes and links are edited there', async () => {
+  await openDiagram('flowchart LR\n  A[One] --> B[Two]');
+  assert.equal(await page.isVisible('.de-dialog'), true);
+  // Select a node in the diagram and rename it.
+  await canvasNode('B').click();
+  await page.fill('.de-selection input[title="Label"]', 'Second');
+  await page.selectOption('.de-selection select[title="Shape"]', 'rhombus');
+  // Add a node linked from B, then connect it back to A by clicking.
+  await page.click('.de-selection button:has-text("Linked node")');
+  await page.keyboard.type('Third');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('.de-canvas svg')?.textContent.includes('Third'), null, { timeout: 15000 });
+  // Connect starts from the selected node (N3); click the node to link to.
+  await page.click('.de-toolbar button:has-text("Connect")');
+  await page.waitForFunction(() => document.querySelector('.de-status').textContent.includes('connect “N3”'));
+  await canvasNode('A').click();
+  await page.fill('.de-selection input[title="Link label"]', 'again');
+  await page.waitForFunction(() => document.querySelector('.de-canvas svg')?.textContent.includes('again'), null, { timeout: 15000 });
+  await page.screenshot({ path: join(outDir, 'visual-flowchart.png') });
+  // Nothing is written until Done.
+  assert.equal(await diagramSource(), 'flowchart LR\n  A[One] --> B[Two]');
+  await page.click('.de-toolbar button:has-text("Done")');
+  assert.equal(await page.isVisible('.de-dialog'), false);
+  assert.equal(await diagramSource(), 'flowchart LR\n  A[One]\n  B{Second}\n  N3[Third]\n  A --> B\n  B --> N3\n  N3 -->|again| A');
+  // One undo restores the original diagram.
+  await page.evaluate(() => window.__vsmarkdown.editor.commands.undo());
+  assert.equal(await diagramSource(), 'flowchart LR\n  A[One] --> B[Two]');
+});
+
+await test('links can be selected in the diagram and deleted; Cancel discards changes', async () => {
+  await openDiagram('flowchart TD\n  A --> B\n  B --> C');
+  await page.locator('.de-canvas .de-hit[data-edge-index="1"]').dispatchEvent('click');
+  assert.equal(await page.inputValue('.de-selection select[title="From"]'), 'B');
+  await page.keyboard.press('Delete');
+  assert.equal(await page.locator('.de-list [data-row^="edge:"]').count(), 1);
+  // Undo inside the editor brings it back.
+  await page.click('.de-toolbar button[title^="Undo"]');
+  assert.equal(await page.locator('.de-list [data-row^="edge:"]').count(), 2);
+  await page.click('.de-toolbar button:has-text("Cancel")');
+  assert.equal(await diagramSource(), 'flowchart TD\n  A --> B\n  B --> C');
+});
+
+await test('ER diagrams: edit entities, attributes and relationships visually', async () => {
+  await openDiagram('erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  CUSTOMER {\n    string name\n  }');
+  await canvasNode('CUSTOMER').click();
+  await page.click('.de-selection button:has-text("+ Attribute")');
+  await page.keyboard.type('email');
+  await page.locator('.de-attrs tr').nth(0).locator('label:has-text("PK") input').check();
+  await page.click('.de-selection button:has-text("Related entity")');
+  await page.keyboard.type('ADDRESS');
+  await page.keyboard.press('Enter');
+  // Select the new relationship from the list and make it optional and non-identifying.
+  await page.click('.de-list [data-row="edge:1"]');
+  await page.fill('.de-selection input[title="Relationship label"]', 'ships to');
+  await page.selectOption('.de-selection select[title="How many ADDRESS"]', 'oneOrMore');
+  await page.selectOption('.de-selection select[title="Line"]', 'dashed');
+  await canvasNode('CUSTOMER').click();
+  await page.waitForFunction(() => document.querySelector('.de-canvas svg')?.textContent.includes('ships to'), null, { timeout: 15000 });
+  await page.screenshot({ path: join(outDir, 'visual-er.png') });
+  await page.click('.de-toolbar button:has-text("Done")');
+  assert.equal(await diagramSource(), [
+    'erDiagram',
+    '  CUSTOMER {',
+    '    string name PK',
+    '    string email',
+    '  }',
+    '  ADDRESS {',
+    '    int id PK',
+    '  }',
+    '  CUSTOMER ||--o{ ORDER : places',
+    '  CUSTOMER ||..|{ ADDRESS : "ships to"',
+  ].join('\n'));
+});
+
+await test('Edit source in the visual editor opens the Mermaid text', async () => {
+  await openDiagram('erDiagram\n  A ||--o{ B : has');
+  await page.click('.de-toolbar button:has-text("Edit source")');
+  await page.waitForSelector('#editor pre.mermaid-source.is-editing');
+  assert.equal(await page.isVisible('.de-dialog'), false);
+  await page.click('#editor .ProseMirror > p');
   await page.waitForTimeout(400);
 });
 
