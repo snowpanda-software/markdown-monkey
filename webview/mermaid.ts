@@ -3,6 +3,7 @@ import CodeBlock from '@tiptap/extension-code-block';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
+import { canEditVisually, openDiagramEditor } from './diagrams';
 
 // Mermaid diagrams, stored as a ::: container block:
 //
@@ -17,10 +18,13 @@ import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 // In the editor a diagram is an ordinary code block with the language
 // "mermaid". A decoration draws the diagram under each one and hides the
 // source until the cursor is in it: click a diagram to edit its source, with
-// a live preview underneath.
+// a live preview underneath. Flowcharts and entity relationship diagrams open
+// in a visual editor instead (diagrams/editor.ts), with "Source" for the text.
 //
 // Mermaid is large (megabytes), so it is a separate script (mermaid.js, next
 // to the editor bundle) that is only loaded once a document has a diagram.
+
+export const ER_SAMPLE = 'erDiagram\n  CUSTOMER {\n    int id PK\n    string name\n  }\n  ORDER {\n    int id PK\n    int customer_id FK\n    date placed\n  }\n  CUSTOMER ||--o{ ORDER : places';
 
 export const MERMAID_SAMPLE = 'flowchart TD\n  A[Start] --> B{Is it working?}\n  B -->|Yes| C[Great]\n  B -->|No| D[Fix it]\n  D --> B';
 
@@ -73,7 +77,7 @@ let queue: Promise<unknown> = Promise.resolve();
 let renderCount = 0;
 const svgCache = new Map<string, string>();
 
-function renderDiagram(source: string): Promise<string> {
+export function renderDiagram(source: string): Promise<string> {
   const key = `${theme()}\n${source}`;
   const cached = svgCache.get(key);
   if (cached !== undefined) {
@@ -112,34 +116,126 @@ export function isMermaid(node: PMNode): boolean {
 // keystroke; start each new preview from the last one to avoid a flash.
 let lastEditedSvg = '';
 
+/** The diagram's code block, found from its widget or else by its source. */
+function findBlock(view: EditorView, getPos: () => number | undefined, source: string): { from: number; node: PMNode } | undefined {
+  const pos = getPos();
+  if (pos !== undefined && pos <= view.state.doc.content.size) {
+    const node = view.state.doc.resolve(pos).nodeBefore;
+    if (node && isMermaid(node) && node.textContent === source) {
+      return { from: pos - node.nodeSize, node };
+    }
+  }
+  let found: { from: number; node: PMNode } | undefined;
+  view.state.doc.descendants((node, from) => {
+    if (!found && isMermaid(node) && node.textContent === source) {
+      found = { from, node };
+    }
+    return !found;
+  });
+  return found;
+}
+
+function replaceSource(view: EditorView, block: { from: number; node: PMNode }, source: string): void {
+  const start = block.from + 1;
+  const tr = view.state.tr.replaceWith(start, start + block.node.content.size, source ? view.state.schema.text(source) : []);
+  view.dispatch(tr);
+}
+
+/** Puts the cursor at the end of the diagram's source, showing it for editing. */
+function editSource(view: EditorView, block: { from: number; node: PMNode }): void {
+  const end = block.from + block.node.nodeSize - 1;
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, end)).scrollIntoView());
+  view.focus();
+}
+
+export function openVisualEditor(view: EditorView, getPos: () => number | undefined, source: string): boolean {
+  return openDiagramEditor({
+    source,
+    render: renderDiagram,
+    onDone: (next) => {
+      const block = findBlock(view, getPos, source);
+      if (block) {
+        replaceSource(view, block, next);
+      }
+      view.focus();
+    },
+    onEditSource: (next) => {
+      let block = findBlock(view, getPos, source);
+      if (block && next !== undefined) {
+        replaceSource(view, block, next);
+        block = findBlock(view, () => block!.from + next.length + 2, next);
+      }
+      if (block) {
+        editSource(view, block);
+      }
+    },
+  });
+}
+
 function diagramWidget(view: EditorView, getPos: () => number | undefined, source: string, editing: boolean): HTMLElement {
+  const visual = canEditVisually(source);
   const el = document.createElement('div');
   el.className = 'mermaid-diagram';
   el.contentEditable = 'false';
   el.setAttribute('role', 'button');
-  el.title = 'Edit diagram';
-  el.setAttribute('aria-label', 'Mermaid diagram (click to edit)');
+  el.title = visual && !editing ? 'Edit diagram' : 'Edit diagram source';
+  el.setAttribute('aria-label', `Mermaid diagram (click to edit${visual && !editing ? '' : ' its source'})`);
   if (editing && lastEditedSvg) {
     el.innerHTML = lastEditedSvg;
     el.classList.add('is-stale');
   }
 
-  // Clicking the diagram puts the cursor at the end of its source.
+  const toSource = () => {
+    const block = findBlock(view, getPos, source);
+    if (block) {
+      editSource(view, block);
+    }
+  };
+
+  // Clicking a flowchart or ER diagram opens the visual editor; others (and a
+  // diagram whose source is open) put the cursor at the end of the source.
   el.addEventListener('mousedown', (e) => {
     e.preventDefault();
-    const pos = getPos();
-    if (pos === undefined) {
+    if ((e.target as Element).closest?.('.mermaid-actions')) {
       return;
     }
-    // The widget sits right after its code block, so pos - 1 is the block's last text position.
-    const tr = view.state.tr.setSelection(TextSelection.create(view.state.doc, pos - 1));
-    view.dispatch(tr.scrollIntoView());
-    view.focus();
+    if (!(visual && !editing && openVisualEditor(view, getPos, source))) {
+      toSource();
+    }
   });
+
+  // Hover buttons: the visual editor and the source.
+  const actions = document.createElement('div');
+  actions.className = 'mermaid-actions';
+  const action = (label: string, title: string, run: () => void) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.title = title;
+    button.addEventListener('mousedown', (e) => e.preventDefault());
+    button.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      run();
+    });
+    actions.append(button);
+  };
+  if (visual) {
+    action('✎ Edit', 'Edit the diagram visually', () => {
+      if (!openVisualEditor(view, getPos, source)) {
+        toSource();
+      }
+    });
+  }
+  if (!editing) {
+    action('</> Source', 'Edit the Mermaid source', toSource);
+  }
+  el.prepend(actions);
 
   const show = (svg: string) => {
     el.classList.remove('is-stale', 'has-error');
     el.innerHTML = svg;
+    el.prepend(actions);
     if (editing) {
       lastEditedSvg = svg;
     }
@@ -150,7 +246,7 @@ function diagramWidget(view: EditorView, getPos: () => number | undefined, sourc
     const box = document.createElement('div');
     box.className = 'mermaid-error';
     box.textContent = source.trim() ? `Diagram error: ${message}` : 'Empty diagram: click to add Mermaid source.';
-    el.replaceChildren(box);
+    el.replaceChildren(actions, box);
     if (editing) {
       lastEditedSvg = '';
     }
