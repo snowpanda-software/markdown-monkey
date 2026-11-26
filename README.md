@@ -13,7 +13,7 @@ disk stays plain markdown.
 - Quotes, code blocks and horizontal rules
 - Tables: insert, add/remove rows and columns, saved as GitHub-flavored markdown tables
 - Collapsible sections (expand/collapse), saved as `<details>` / `<summary>`
-- Mermaid diagrams: `:::mermaid` blocks are drawn as diagrams; click one to edit its source with a live preview
+- Mermaid diagrams: `:::mermaid` blocks are drawn as diagrams; flowcharts and entity relationship diagrams can be edited visually, and any diagram's source can be edited with a live preview
 - Table of contents: generated from the headings and kept up to date, saved as a linked list between `<!-- toc -->` markers
 - Images: drag and drop, paste, or pick one with the **🖼 Image** button; shown inline and saved to an `assets` folder next to the note
 - Links (toolbar or `Ctrl/Cmd+K`; `Ctrl/Cmd+click` opens a link)
@@ -92,10 +92,38 @@ diagrams too, and are rewritten in the `:::mermaid` form the next time the
 file is saved from the editor. Note that GitHub itself only draws ` ```mermaid `
 blocks, so on github.com a `:::mermaid` block shows as plain text.
 
-The editor shows the drawing and hides the source. Click the diagram to edit
-the source, with the drawing updating underneath as you type; mistakes show an
-error message instead of the drawing. Mermaid is only loaded once a document
-has a diagram.
+The editor shows the drawing and hides the source. Hover a diagram for two
+buttons: **</> Source** edits the source, with the drawing updating underneath
+as you type (mistakes show an error message instead of the drawing), and
+**✎ Edit** opens the visual editor. Mermaid is only loaded once a document has
+a diagram.
+
+#### Visual editing
+
+Flowcharts (`flowchart` / `graph`) and entity relationship diagrams
+(`erDiagram`) open in a visual editor when clicked; the **⊟ Entities** button
+inserts a sample ER diagram. The editor shows the live diagram next to a side
+panel:
+
+- Click a node, entity or link in the diagram (or in the side lists) to select
+  it; double-click a node to rename it.
+- **+ Node** / **+ Entity** adds one, **+ Linked node** / **+ Related entity**
+  adds one already connected to the selection, and **⤳ Connect** (or `C`)
+  links two by clicking them in turn. `Del` deletes the selection.
+- Flowcharts: edit node labels, shapes, ids and subgraphs, link labels, ends
+  and line styles, and the layout direction.
+- ER diagrams: edit entity names and display names, attributes (type, name,
+  PK/FK/UK, comment), and each relationship's cardinality on both sides,
+  identifying (solid) or non-identifying (dashed) line, and label.
+- The editor has its own undo/redo. **Done** (`Ctrl+Enter`) writes the
+  changes back to the `:::mermaid` source as one undoable edit; **Cancel**
+  discards them; **</> Edit source** switches to the text.
+
+The source is rewritten in a tidy form when visual changes are saved: node
+and entity declarations first, then links. Lines the visual editor doesn't
+understand (`classDef`, `style`, `click`, comments, newer syntax) are kept
+as written. Other diagram types (sequence, class, state, …) are edited as
+source.
 
 ### Table of contents
 
