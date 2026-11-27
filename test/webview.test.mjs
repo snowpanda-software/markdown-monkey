@@ -30,7 +30,7 @@ const html = `<!DOCTYPE html><html><head>
 const page_ = join(outDir, 'harness.html');
 writeFileSync(page_, html);
 
-const sample = `# VsMarkdown
+const sample = `# Markdown Monkey
 
 Some **bold**, *italic*, <u>underlined</u> and ~~struck~~ text with \`code\`.
 
@@ -64,7 +64,7 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(e));
 await page.goto(pathToFileURL(page_).href);
 
-const md = () => page.evaluate(() => window.__vsmarkdown.getMarkdown());
+const md = () => page.evaluate(() => window.__markdownmonkey.getMarkdown());
 const lastEdit = () => page.evaluate(() => window.sent.filter((m) => m.type === 'edit').at(-1)?.text);
 
 let failures = 0;
@@ -86,7 +86,7 @@ await page.evaluate((text) => window.postMessage({ type: 'update', text }, '*'),
 await page.waitForFunction(() => document.querySelector('#editor h1'));
 
 await test('renders markdown as rich text', async () => {
-  assert.equal(await page.textContent('#editor h1'), 'VsMarkdown');
+  assert.equal(await page.textContent('#editor h1'), 'Markdown Monkey');
   assert.equal(await page.textContent('#editor u'), 'underlined');
   assert.equal(await page.locator('#editor ul[data-type="taskList"] li').count(), 2);
 });
@@ -106,7 +106,7 @@ await test('heading dropdown changes block level', async () => {
   await page.click('#editor p');
   await page.keyboard.press('Home');
   // The editor picks up a click's selection asynchronously.
-  await page.waitForFunction(() => window.__vsmarkdown.editor.state.selection.$from.parent.type.name === 'paragraph');
+  await page.waitForFunction(() => window.__markdownmonkey.editor.state.selection.$from.parent.type.name === 'paragraph');
   await page.selectOption('#toolbar select', '3');
   await page.waitForTimeout(300);
   assert.match(await lastEdit(), /^### Some \*\*bold\*\*/m);
@@ -116,7 +116,7 @@ await test('heading dropdown changes block level', async () => {
 
 await test('bold / italic / underline buttons wrap the selection', async () => {
   await page.evaluate(() => {
-    const { editor } = window.__vsmarkdown;
+    const { editor } = window.__markdownmonkey;
     editor.commands.setContent('hello world', { emitUpdate: false });
     editor.commands.setTextSelection({ from: 7, to: 12 });
   });
@@ -130,7 +130,7 @@ await test('bold / italic / underline buttons wrap the selection', async () => {
 
 await test('the color palette colors the selection, saved as an inline span', async () => {
   await page.evaluate(() => {
-    const { editor } = window.__vsmarkdown;
+    const { editor } = window.__markdownmonkey;
     editor.commands.setContent('hello world', { emitUpdate: false });
     editor.commands.setTextSelection({ from: 7, to: 12 });
   });
@@ -152,7 +152,7 @@ await test('the color palette colors the selection, saved as an inline span', as
 
 await test('the custom color picker applies any color', async () => {
   await page.evaluate(() => {
-    const { editor } = window.__vsmarkdown;
+    const { editor } = window.__markdownmonkey;
     editor.commands.setContent('hello world', { emitUpdate: false });
     editor.commands.setTextSelection({ from: 1, to: 6 });
   });
@@ -166,18 +166,18 @@ await test('the custom color picker applies any color', async () => {
 
 await test('colored text round-trips, combined with other marks', async () => {
   const text = 'A <span style="color: #2f9e44">green **bold** bit</span> and <span style="color: #9c36b5"><u>purple</u></span>.';
-  await page.evaluate((t) => window.__vsmarkdown.editor.commands.setContent(t, { emitUpdate: false }), text);
+  await page.evaluate((t) => window.__markdownmonkey.editor.commands.setContent(t, { emitUpdate: false }), text);
   assert.equal(await page.textContent('#editor span >> nth=0'), 'green bold bit');
   assert.equal((await md()).trim(), text);
   // Other spellings of a color are saved as #rrggbb; other styles are dropped.
-  await page.evaluate((t) => window.__vsmarkdown.editor.commands.setContent(t, { emitUpdate: false }),
+  await page.evaluate((t) => window.__markdownmonkey.editor.commands.setContent(t, { emitUpdate: false }),
     '<span style="color: rgb(255, 0, 0); font-size: 30px">x</span> <span style="color:#0F0">y</span> <span style="font-family: serif">z</span>');
   assert.equal((await md()).trim(), '<span style="color: #ff0000">x</span> <span style="color: #00ff00">y</span> z');
   await page.waitForTimeout(400);
 });
 
 await test('typing sends a debounced edit with a trailing newline', async () => {
-  await page.evaluate(() => window.__vsmarkdown.editor.commands.setContent('', { emitUpdate: false }));
+  await page.evaluate(() => window.__markdownmonkey.editor.commands.setContent('', { emitUpdate: false }));
   await page.click('#editor .ProseMirror');
   await page.keyboard.type('# Title');
   await page.keyboard.press('Enter');
@@ -188,7 +188,7 @@ await test('typing sends a debounced edit with a trailing newline', async () => 
 
 await test('links can be added from the toolbar', async () => {
   await page.evaluate(() => {
-    const { editor } = window.__vsmarkdown;
+    const { editor } = window.__markdownmonkey;
     editor.commands.setContent('see docs', { emitUpdate: false });
     editor.commands.setTextSelection({ from: 5, to: 9 });
   });
@@ -201,7 +201,7 @@ await test('links can be added from the toolbar', async () => {
 
 await test('collapsible sections round-trip as <details>', async () => {
   const text = '<details>\n<summary>More info</summary>\n\nHidden **text**\n\n- a\n- b\n\n</details>\n\n<details open>\n<summary>Open</summary>\n\nShown\n\n</details>';
-  await page.evaluate((t) => window.__vsmarkdown.editor.commands.setContent(t, { emitUpdate: false }), text);
+  await page.evaluate((t) => window.__markdownmonkey.editor.commands.setContent(t, { emitUpdate: false }), text);
   assert.equal((await md()).trim(), text);
   assert.equal(await page.textContent('#editor summary >> nth=0'), 'More info');
   assert.equal(await page.isVisible('#editor [data-type="detailsContent"] >> nth=0'), false);
@@ -216,7 +216,7 @@ await test('the toggle button expands a section and saves it as open', async () 
 
 await test('the Section button wraps the current block in a collapsible section', async () => {
   await page.evaluate(() => {
-    const { editor } = window.__vsmarkdown;
+    const { editor } = window.__markdownmonkey;
     editor.commands.setContent('Some notes', { emitUpdate: false });
     editor.commands.setTextSelection(3);
   });
@@ -232,7 +232,7 @@ await test('the Section button wraps the current block in a collapsible section'
 
 await test('GFM tables round-trip with alignment, inline marks and escaped pipes', async () => {
   const text = '| Item | Qty | Note |\n| :--- | ---: | :---: |\n| **Milk** | 2 | a \\| b |\n| `x\\|y` |  | line<br>two |';
-  await page.evaluate((t) => window.__vsmarkdown.editor.commands.setContent(t, { emitUpdate: false }), text);
+  await page.evaluate((t) => window.__markdownmonkey.editor.commands.setContent(t, { emitUpdate: false }), text);
   assert.equal(await page.locator('#editor table th').count(), 3);
   assert.equal(await page.textContent('#editor table td >> nth=2'), 'a | b');
   assert.equal(await page.getAttribute('#editor table td >> nth=1', 'style'), 'text-align: right;');
@@ -241,13 +241,13 @@ await test('GFM tables round-trip with alignment, inline marks and escaped pipes
 
 await test('a table with merged cells is kept as HTML', async () => {
   const text = '<table><tbody><tr><th colspan="2"><p>A</p></th></tr><tr><td><p>1</p></td><td><p>2</p></td></tr></tbody></table>';
-  await page.evaluate((t) => window.__vsmarkdown.editor.commands.setContent(t, { emitUpdate: false }), text);
+  await page.evaluate((t) => window.__markdownmonkey.editor.commands.setContent(t, { emitUpdate: false }), text);
   assert.equal((await md()).trim(), text);
 });
 
 await test('the Table button inserts a 3x3 table with a header row', async () => {
   await page.evaluate(() => {
-    const { editor } = window.__vsmarkdown;
+    const { editor } = window.__markdownmonkey;
     editor.commands.setContent('Before', { emitUpdate: false });
     editor.commands.setTextSelection(7);
   });
@@ -262,7 +262,7 @@ await test('the Table button inserts a 3x3 table with a header row', async () =>
 
 await test('rows and columns can be added and removed from the toolbar', async () => {
   await page.evaluate(() => {
-    const { editor } = window.__vsmarkdown;
+    const { editor } = window.__markdownmonkey;
     editor.commands.setContent('| A | B |\n| --- | --- |\n| 1 | 2 |', { emitUpdate: false });
   });
   await page.click('#editor td >> nth=0');
@@ -285,7 +285,7 @@ await test('rows and columns can be added and removed from the toolbar', async (
 
 await test('Enter in a cell adds a line break, saved as <br>', async () => {
   await page.evaluate(() => {
-    const { editor } = window.__vsmarkdown;
+    const { editor } = window.__markdownmonkey;
     editor.commands.setContent('| A |\n| --- |\n| one |', { emitUpdate: false });
   });
   await page.click('#editor td');
@@ -299,7 +299,7 @@ await test('Enter in a cell adds a line break, saved as <br>', async () => {
 await test('mermaid blocks round-trip and render as diagrams', async () => {
   const text = '# Flow\n\n:::mermaid\nflowchart LR\n  A[One] --> B[Two]\n:::\n\nAfter';
   await page.evaluate((t) => {
-    const { editor } = window.__vsmarkdown;
+    const { editor } = window.__markdownmonkey;
     editor.commands.setContent(t, { emitUpdate: false });
     editor.commands.setTextSelection(1);
   }, text);
@@ -328,7 +328,7 @@ await test('the Source button edits the diagram source with a live preview', asy
 });
 
 const parseRoundTrip = (src) => page.evaluate((s) => {
-  const { parseDiagram, serializeDiagram } = window.__vsmarkdown.diagrams;
+  const { parseDiagram, serializeDiagram } = window.__markdownmonkey.diagrams;
   const model = parseDiagram(s);
   return { model, text: model && serializeDiagram(model) };
 }, src);
@@ -396,7 +396,7 @@ await test('other diagram types have no visual editor', async () => {
 const openDiagram = async (source) => {
   await page.evaluate((t) => {
     document.querySelector('.de-overlay')?.remove();
-    const { editor } = window.__vsmarkdown;
+    const { editor } = window.__markdownmonkey;
     editor.commands.setContent(t, { emitUpdate: false });
     editor.commands.setTextSelection(1);
   }, `Intro\n\n:::mermaid\n${source}\n:::\n\nAfter`);
@@ -432,7 +432,7 @@ await test('clicking a flowchart opens the visual editor; nodes and links are ed
   assert.equal(await page.isVisible('.de-dialog'), false);
   assert.equal(await diagramSource(), 'flowchart LR\n  A[One]\n  B{Second}\n  N3[Third]\n  A --> B\n  B --> N3\n  N3 -->|again| A');
   // One undo restores the original diagram.
-  await page.evaluate(() => window.__vsmarkdown.editor.commands.undo());
+  await page.evaluate(() => window.__markdownmonkey.editor.commands.undo());
   assert.equal(await diagramSource(), 'flowchart LR\n  A[One] --> B[Two]');
 });
 
@@ -491,27 +491,27 @@ await test('Edit source in the visual editor opens the Mermaid text', async () =
 });
 
 await test('invalid mermaid shows an error instead of a diagram', async () => {
-  await page.evaluate(() => window.__vsmarkdown.editor.commands.setContent(':::mermaid\nflowchart LR\n  A --> \n:::', { emitUpdate: false }));
+  await page.evaluate(() => window.__markdownmonkey.editor.commands.setContent(':::mermaid\nflowchart LR\n  A --> \n:::', { emitUpdate: false }));
   await page.waitForSelector('#editor .mermaid-error', { timeout: 15000 });
   assert.match(await page.textContent('#editor .mermaid-error'), /Diagram error/);
 });
 
 await test('```mermaid fences are read as diagrams and saved as :::mermaid', async () => {
-  await page.evaluate(() => window.__vsmarkdown.editor.commands.setContent('```mermaid\nflowchart LR\n  A --> B\n```\n\nText', { emitUpdate: false }));
+  await page.evaluate(() => window.__markdownmonkey.editor.commands.setContent('```mermaid\nflowchart LR\n  A --> B\n```\n\nText', { emitUpdate: false }));
   assert.equal((await md()).trim(), ':::mermaid\nflowchart LR\n  A --> B\n:::\n\nText');
   assert.equal(await page.locator('#editor pre.mermaid-source').count(), 1);
 });
 
 await test('other code blocks still use ``` fences', async () => {
   const text = '```js\nconst a = 1;\n```\n\n:::note not a diagram :::';
-  await page.evaluate((t) => window.__vsmarkdown.editor.commands.setContent(t, { emitUpdate: false }), text);
+  await page.evaluate((t) => window.__markdownmonkey.editor.commands.setContent(t, { emitUpdate: false }), text);
   assert.equal((await md()).trim(), text);
   assert.equal(await page.locator('#editor pre.mermaid-source').count(), 0);
 });
 
 await test('typing :::mermaid starts a diagram', async () => {
   await page.evaluate(() => {
-    const { editor } = window.__vsmarkdown;
+    const { editor } = window.__markdownmonkey;
     editor.commands.setContent('', { emitUpdate: false });
     editor.commands.focus();
   });
@@ -522,7 +522,7 @@ await test('typing :::mermaid starts a diagram', async () => {
 
 await test('the toolbar inserts a sample diagram', async () => {
   await page.evaluate(() => {
-    const { editor } = window.__vsmarkdown;
+    const { editor } = window.__markdownmonkey;
     editor.commands.setContent('Intro', { emitUpdate: false });
     editor.commands.setTextSelection(6);
   });
@@ -537,7 +537,7 @@ const tocDoc = '# Guide\n\n<!-- toc -->\n- [stale](#stale)\n<!-- tocstop -->\n\n
 const tocList = '<!-- toc -->\n- [Guide](#guide)\n  - [Install](#install)\n    - [On Android](#on-android)\n  - [Use it: \\[x\\] now](#use-it-x-now)\n  - [Install](#install-1)\n<!-- tocstop -->';
 
 await test('a table of contents is read from its markers and regenerated', async () => {
-  await page.evaluate((t) => window.__vsmarkdown.editor.commands.setContent(t, { emitUpdate: false }), tocDoc);
+  await page.evaluate((t) => window.__markdownmonkey.editor.commands.setContent(t, { emitUpdate: false }), tocDoc);
   assert.equal(await page.locator('#editor nav.toc').count(), 1);
   assert.equal(await page.locator('#editor nav.toc a').count(), 5);
   assert.equal((await md()).trim(),
@@ -556,12 +556,12 @@ await test('the table of contents follows heading edits', async () => {
 await test('clicking a contents entry moves the cursor to that heading', async () => {
   await page.click('#editor nav.toc a >> text=Install >> nth=1');
   const parent = await page.evaluate(() => {
-    const { $from } = window.__vsmarkdown.editor.state.selection;
+    const { $from } = window.__markdownmonkey.editor.state.selection;
     return [$from.parent.type.name, $from.parent.textContent];
   });
   assert.deepEqual(parent, ['heading', 'Install']);
   const index = await page.evaluate(() => {
-    const { editor } = window.__vsmarkdown;
+    const { editor } = window.__markdownmonkey;
     let n = 0; let at = -1;
     editor.state.doc.forEach((node, offset) => { if (offset <= editor.state.selection.from) at = n; n++; });
     return at;
@@ -571,7 +571,7 @@ await test('clicking a contents entry moves the cursor to that heading', async (
 
 await test('the toolbar inserts a table of contents once', async () => {
   await page.evaluate(() => {
-    const { editor } = window.__vsmarkdown;
+    const { editor } = window.__markdownmonkey;
     editor.commands.setContent('# Title\n\nIntro\n\n## Part one\n\n## Part two', { emitUpdate: false });
     editor.commands.setTextSelection(14);
   });
@@ -580,7 +580,7 @@ await test('the toolbar inserts a table of contents once', async () => {
     '# Title\n\nIntro\n\n<!-- toc -->\n- [Title](#title)\n  - [Part one](#part-one)\n  - [Part two](#part-two)\n<!-- tocstop -->\n\n## Part one\n\n## Part two');
   await page.screenshot({ path: join(outDir, 'toc.png') });
   // A second click selects the existing one instead of adding another.
-  await page.evaluate(() => window.__vsmarkdown.editor.commands.setTextSelection(3));
+  await page.evaluate(() => window.__markdownmonkey.editor.commands.setTextSelection(3));
   await page.click('button[title="Table of contents"]');
   assert.equal(await page.locator('#editor nav.toc').count(), 1);
   assert.equal(await page.getAttribute('button[title="Table of contents"]', 'aria-pressed'), 'true');
@@ -658,7 +658,7 @@ await test('dropping an image file sends it to the extension and inserts the sav
 await test('pasting an image file inserts it at the cursor', async () => {
   await setDoc('Paste here\n');
   await page.waitForFunction(() => document.querySelector('#editor p')?.textContent === 'Paste here');
-  await page.evaluate(() => window.__vsmarkdown.editor.commands.setTextSelection(7));
+  await page.evaluate(() => window.__markdownmonkey.editor.commands.setTextSelection(7));
   await page.evaluate(() => window.imageReplies.push([{ src: 'assets/image-1.png', alt: 'image 1' }]));
   await page.evaluate((bytes) => {
     const data = new DataTransfer();
@@ -672,7 +672,7 @@ await test('pasting an image file inserts it at the cursor', async () => {
 await test('the Image button asks the extension for a file and inserts it', async () => {
   await setDoc('Pick one\n');
   await page.waitForFunction(() => document.querySelector('#editor p')?.textContent === 'Pick one');
-  await page.evaluate(() => window.__vsmarkdown.editor.commands.focus('end'));
+  await page.evaluate(() => window.__markdownmonkey.editor.commands.focus('end'));
   await page.evaluate(() => window.imageReplies.push([{ src: 'assets/monkey.png', alt: 'monkey' }]));
   await page.click('button[title="Insert image"]');
   await page.waitForFunction(() => document.querySelector('#editor img[data-src]')?.complete);
