@@ -18,7 +18,7 @@ type WebviewMessage =
  * (another editor, git, etc.) are pushed into the webview.
  */
 export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
-  public static readonly viewType = 'vsmarkdown.editor';
+  public static readonly viewType = 'markdownmonkey.editor';
   public static activeDocumentUri: vscode.Uri | undefined;
 
   public static register(context: vscode.ExtensionContext): vscode.Disposable {
@@ -146,7 +146,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} https: data:; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link href="${styleUri}" rel="stylesheet">
-  <title>VsMarkdown</title>
+  <title>Markdown Monkey</title>
 </head>
 <body data-document-base="${escapeAttribute(documentBase)}">
   <div id="toolbar" role="toolbar" aria-label="Formatting"></div>

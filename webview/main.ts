@@ -125,4 +125,4 @@ buildToolbar(document.getElementById('toolbar')!, editor);
 vscode.postMessage({ type: 'ready' });
 
 // Exposed for automated tests.
-(window as any).__vsmarkdown = { editor, getMarkdown, flushEdit, diagrams: { parseDiagram, serializeDiagram } };
+(window as any).__markdownmonkey = { editor, getMarkdown, flushEdit, diagrams: { parseDiagram, serializeDiagram } };

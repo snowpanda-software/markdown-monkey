@@ -1,9 +1,9 @@
 {
-  "name": "vsmarkdown",
-  "displayName": "VsMarkdown",
+  "name": "markdownmonkey",
+  "displayName": "Markdown Monkey for VS Code",
   "description": "A simple WYSIWYG markdown editor for VS Code.",
-  "version": "0.1.0",
-  "publisher": "lucschulz",
+  "version": "1.0.0",
+  "publisher": "SnowPandaSoftware",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -26,8 +26,8 @@
   "contributes": {
     "customEditors": [
       {
-        "viewType": "vsmarkdown.editor",
-        "displayName": "VsMarkdown WYSIWYG",
+        "viewType": "markdownmonkey.editor",
+        "displayName": "Markdown Monkey WYSIWYG",
         "selector": [
           {
             "filenamePattern": "*.md"
@@ -41,34 +41,34 @@
     ],
     "commands": [
       {
-        "command": "vsmarkdown.openEditor",
+        "command": "markdownmonkey.openEditor",
         "title": "Open in WYSIWYG Editor",
-        "category": "VsMarkdown",
+        "category": "Markdown Monkey",
         "icon": "$(edit)"
       },
       {
-        "command": "vsmarkdown.openSource",
+        "command": "markdownmonkey.openSource",
         "title": "Open Markdown Source",
-        "category": "VsMarkdown",
+        "category": "Markdown Monkey",
         "icon": "$(code)"
       }
     ],
     "menus": {
       "editor/title": [
         {
-          "command": "vsmarkdown.openEditor",
-          "when": "resourceLangId == markdown && activeCustomEditorId != 'vsmarkdown.editor'",
+          "command": "markdownmonkey.openEditor",
+          "when": "resourceLangId == markdown && activeCustomEditorId != 'markdownmonkey.editor'",
           "group": "navigation"
         },
         {
-          "command": "vsmarkdown.openSource",
-          "when": "activeCustomEditorId == 'vsmarkdown.editor'",
+          "command": "markdownmonkey.openSource",
+          "when": "activeCustomEditorId == 'markdownmonkey.editor'",
           "group": "navigation"
         }
       ],
       "explorer/context": [
         {
-          "command": "vsmarkdown.openEditor",
+          "command": "markdownmonkey.openEditor",
           "when": "resourceLangId == markdown",
           "group": "navigation"
         }
