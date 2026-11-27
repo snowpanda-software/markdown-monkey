@@ -1,0 +1,71 @@
+name: Publish to VS Marketplace
+
+# Pushing a tag such as v1.2.0 builds the extension and publishes it to the
+# Visual Studio Marketplace with Trusted Publishing (OIDC): GitHub issues a
+# short-lived token that the Marketplace trusts for this repository and this
+# workflow file, so no Personal Access Token secret is needed.
+#
+# The Marketplace's Trusted Publishing entry must name:
+#   owner: snowpanda-software, repository: markdown-monkey,
+#   workflow: publish-vsmarketplace.yml, environment: (empty)
+#
+# Tags with a pre-release suffix (v1.2.0-beta.1) are skipped, because the
+# Marketplace only accepts plain major.minor.patch versions.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to publish (e.g. v1.2.0)
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vsmarketplace-${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  publish:
+    if: ${{ !contains(github.event.inputs.tag || github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # lets vsce request the OIDC token for the Marketplace
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      # vsce 4 needs Node 22+; --oidc needs vsce 4.1 or later.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+
+      - name: Set extension version from tag
+        run: |
+          name="${TAG#v}"
+          npm version "$name" --no-git-tag-version --allow-same-version
+          echo "VERSION_NAME=$name" >> "$GITHUB_ENV"
+
+      - name: Package VSIX
+        run: |
+          vsix="markdown-monkey-$VERSION_NAME.vsix"
+          npm run build -- --production
+          # Point README links at this tag rather than the default branch.
+          base="${{ github.server_url }}/${{ github.repository }}"
+          npx vsce package --no-dependencies \
+            --baseContentUrl "$base/blob/$TAG/" \
+            --baseImagesUrl "$base/raw/$TAG/" \
+            -o "$vsix"
+          echo "VSIX=$vsix" >> "$GITHUB_ENV"
+
+      - name: Publish with Trusted Publishing
+        # --skip-duplicate makes a re-run for an already published version a no-op.
+        run: npx vsce publish --oidc --skip-duplicate --packagePath "$VSIX"
