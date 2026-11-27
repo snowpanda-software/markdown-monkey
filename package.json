@@ -80,7 +80,7 @@
     "watch": "node esbuild.mjs --watch",
     "typecheck": "tsc --noEmit",
     "test": "node test/webview.test.mjs",
-    "package": "npm run build -- --production && vsce package --no-dependencies",
+    "package": "npm run build -- --production && vsce package --no-dependencies --readme-path README.marketplace.md",
     "vscode:prepublish": "npm run build -- --production"
   },
   "devDependencies": {

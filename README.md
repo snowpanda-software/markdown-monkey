@@ -154,6 +154,8 @@ npm run package     # produce markdownmonkey-<version>.vsix
 
 Press `F5` in VS Code to launch an Extension Development Host. Install a packaged build with *Extensions: Install from VSIX…*.
 
+The VS Marketplace page uses the shorter [README.marketplace.md](README.marketplace.md), packaged with `vsce package --readme-path`. When you add or change a feature, update both files.
+
 ### Releases
 
 Pushing a version tag (e.g. `v0.2.0`) runs the *Release* workflow, which sets the extension version from the tag, builds `markdown-monkey-<version>.vsix` and attaches it to a GitHub Release for that tag. Tags with a suffix such as `v0.2.0-beta.1` are published as pre-releases. An existing tag can be rebuilt from the Actions tab with *Run workflow*.

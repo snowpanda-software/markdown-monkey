@@ -4,7 +4,7 @@ name: Release
 # attaches it to a GitHub Release for that tag (created if it doesn't exist yet).
 on:
   push:
-    tags: ['v*']
+    tags: ['github-v*']
   workflow_dispatch:
     inputs:
       tag:
@@ -46,7 +46,7 @@ jobs:
           npm run build -- --production
           # Point README links at this tag rather than the default branch.
           base="${{ github.server_url }}/${{ github.repository }}"
-          npx vsce package --no-dependencies \
+          npx vsce package --no-dependencies --readme-path README.marketplace.md \
             --baseContentUrl "$base/blob/$TAG/" \
             --baseImagesUrl "$base/raw/$TAG/" \
             -o "$vsix"
