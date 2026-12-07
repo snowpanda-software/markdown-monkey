@@ -2,7 +2,7 @@
   "name": "markdownmonkey",
   "displayName": "Markdown Monkey for VS Code",
   "description": "A simple WYSIWYG markdown editor for VS Code.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "SnowPandaSoftware",
   "license": "MIT",
   "repository": {
@@ -107,7 +107,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node test/webview.test.mjs",
     "package": "npm run build -- --production && vsce package --no-dependencies --readme-path README.marketplace.md",
-    "vscode:prepublish": "npm run build -- --production"
+    "vscode:prepublish": "npm run build -- --production",
+    "prepackage": "npm version patch --no-git-tag-version"
   },
   "devDependencies": {
     "@tiptap/core": "^3.32.0",
