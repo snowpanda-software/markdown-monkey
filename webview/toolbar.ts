@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/core';
 import { textColors, toHexColor } from './color';
-import { ER_SAMPLE, MERMAID_SAMPLE } from './mermaid';
+import { ER_SAMPLE, MERMAID_SAMPLE, newDiagramFence } from './mermaid';
 import { findToc, insertOrSelectToc } from './toc';
 import { canAddImages, pickAndInsertImages } from './image';
 
@@ -72,7 +72,7 @@ const groups: ButtonSpec[][] = [
       title: 'Insert Mermaid diagram',
       run: (e) => e.chain().focus().insertContent({
         type: 'codeBlock',
-        attrs: { language: 'mermaid' },
+        attrs: { language: 'mermaid', fence: newDiagramFence() },
         content: [{ type: 'text', text: MERMAID_SAMPLE }],
       }).run(),
       isEnabled: (e) => !e.isActive('table') && !e.isActive('codeBlock'),
@@ -82,7 +82,7 @@ const groups: ButtonSpec[][] = [
       title: 'Insert entity relationship diagram',
       run: (e) => e.chain().focus().insertContent({
         type: 'codeBlock',
-        attrs: { language: 'mermaid' },
+        attrs: { language: 'mermaid', fence: newDiagramFence() },
         content: [{ type: 'text', text: ER_SAMPLE }],
       }).run(),
       isEnabled: (e) => !e.isActive('table') && !e.isActive('codeBlock'),

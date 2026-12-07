@@ -5,15 +5,19 @@ import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { canEditVisually, openDiagramEditor } from './diagrams';
 
-// Mermaid diagrams, stored as a ::: container block:
+// Mermaid diagrams, stored either as a GitHub-style fence or as a ::: container
+// block (the form Azure DevOps wikis use):
 //
-//   :::mermaid
-//   flowchart TD
-//     A --> B
-//   :::
+//   ```mermaid              :::mermaid
+//   flowchart TD            flowchart TD
+//     A --> B                 A --> B
+//   ```                     :::
 //
-// GitHub-style fenced blocks (```mermaid … ```) are read as diagrams too, and
-// are rewritten in the ::: form when the file is saved.
+// Each diagram remembers which of the two it was written with (its "fence"
+// attribute). The markdownmonkey.mermaidSyntax setting decides how diagrams
+// are saved: "auto" keeps each one as it was (new diagrams follow the
+// document's other diagrams, else ```), "backticks" and "colons" save them all
+// in that form.
 //
 // In the editor a diagram is an ordinary code block with the language
 // "mermaid". A decoration draws the diagram under each one and hides the
@@ -29,6 +33,33 @@ export const ER_SAMPLE = 'erDiagram\n  CUSTOMER {\n    int id PK\n    string nam
 export const MERMAID_SAMPLE = 'flowchart TD\n  A[Start] --> B{Is it working?}\n  B -->|Yes| C[Great]\n  B -->|No| D[Fix it]\n  D --> B';
 
 const RENDER_DELAY_MS = 250;
+
+export type MermaidFence = '```' | ':::';
+export type MermaidSyntax = 'auto' | 'backticks' | 'colons';
+
+let syntax: MermaidSyntax = 'auto';
+// The fence of the document's first diagram that has one, kept up to date by
+// the MermaidDiagrams plugin; new diagrams follow it in "auto" mode.
+let documentFence: MermaidFence | undefined;
+
+export function setMermaidSyntax(value: unknown): void {
+  syntax = value === 'backticks' || value === 'colons' ? value : 'auto';
+}
+
+/** The fence a diagram added now gets. */
+export function newDiagramFence(): MermaidFence {
+  if (syntax === 'backticks') return '```';
+  if (syntax === 'colons') return ':::';
+  return documentFence ?? '```';
+}
+
+/** The fence a diagram is saved with. */
+function fenceFor(node: PMNode): MermaidFence {
+  if (syntax === 'auto' && (node.attrs.fence === '```' || node.attrs.fence === ':::')) {
+    return node.attrs.fence;
+  }
+  return newDiagramFence();
+}
 
 interface MermaidApi {
   initialize(config: Record<string, unknown>): void;
@@ -283,10 +314,12 @@ const mermaidKey = new PluginKey('mermaidDiagrams');
 
 function decorations(doc: PMNode, selection: { from: number; to: number }): DecorationSet {
   const decos: Decoration[] = [];
+  let firstFence: MermaidFence | undefined;
   doc.descendants((node, pos) => {
     if (!isMermaid(node)) {
       return true;
     }
+    firstFence ??= node.attrs.fence ?? undefined;
     const end = pos + node.nodeSize;
     const editing = selection.from > pos && selection.to < end;
     decos.push(Decoration.node(pos, end, { class: editing ? 'mermaid-source is-editing' : 'mermaid-source' }));
@@ -300,6 +333,7 @@ function decorations(doc: PMNode, selection: { from: number; to: number }): Deco
     }));
     return false;
   });
+  documentFence = firstFence;
   return DecorationSet.create(doc, decos);
 }
 
@@ -337,13 +371,22 @@ type StateBlock = {
   sCount: number[];
   blkIndent: number;
   line: number;
-  push(type: string, tag: string, nesting: number): { info: string; content: string; markup: string; map: [number, number] | null };
+  push(type: string, tag: string, nesting: number): Token;
   getLines(begin: number, end: number, indent: number, keepLastLF: boolean): string;
+};
+type Token = {
+  type: string;
+  info: string;
+  content: string;
+  markup: string;
+  map: [number, number] | null;
+  attrSet(name: string, value: string): void;
 };
 type BlockRule = (state: StateBlock, startLine: number, endLine: number, silent: boolean) => boolean;
 type MarkdownIt = {
   set(options: Record<string, unknown>): void;
   block: { ruler: { before(name: string, ruleName: string, rule: BlockRule, options?: { alt: string[] }): void } };
+  core: { ruler: { after(name: string, ruleName: string, rule: (state: { tokens: Token[] }) => void): void } };
   __mermaidContainer?: boolean;
 };
 
@@ -384,6 +427,16 @@ function mermaidContainerRule(state: StateBlock, startLine: number, endLine: num
   return true;
 }
 
+// Marks each Mermaid fence with how it was written (data-fence on its <code>),
+// so the code block's fence attribute can remember it.
+function mermaidFenceRule(state: { tokens: Token[] }): void {
+  for (const token of state.tokens) {
+    if (token.type === 'fence' && token.info.trim().toLowerCase() === 'mermaid') {
+      token.attrSet('data-fence', token.markup.startsWith(':') ? ':::' : '```');
+    }
+  }
+}
+
 type SerializerState = {
   write(text: string): void;
   text(text: string, escape?: boolean): void;
@@ -391,20 +444,34 @@ type SerializerState = {
   closeBlock(node: unknown): void;
 };
 
-// The editor's code block: saves Mermaid diagrams as :::mermaid … ::: and
-// everything else as a ``` fence, as before.
+// The editor's code block: saves Mermaid diagrams with their fence (see above)
+// and everything else as a ``` fence, as before.
 export const MermaidCodeBlock = CodeBlock.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      fence: {
+        default: null,
+        parseHTML: (element: HTMLElement) => {
+          const value = element.querySelector('code')?.getAttribute('data-fence') ?? element.getAttribute('data-fence');
+          return value === '```' || value === ':::' ? value : null;
+        },
+        renderHTML: (attributes: { fence?: string | null }) => (attributes.fence ? { 'data-fence': attributes.fence } : {}),
+      },
+    };
+  },
+
   addStorage() {
     const languageClassPrefix = this.options.languageClassPrefix ?? 'language-';
     return {
       markdown: {
         serialize(state: SerializerState, node: PMNode) {
           const language = String(node.attrs.language ?? '');
-          const mermaid = language.toLowerCase() === 'mermaid';
-          state.write(mermaid ? ':::mermaid\n' : '```' + language + '\n');
+          const colons = language.toLowerCase() === 'mermaid' && fenceFor(node) === ':::';
+          state.write(colons ? ':::mermaid\n' : '```' + language + '\n');
           state.text(node.textContent, false);
           state.ensureNewLine();
-          state.write(mermaid ? ':::' : '```');
+          state.write(colons ? ':::' : '```');
           state.closeBlock(node);
         },
         parse: {
@@ -416,6 +483,7 @@ export const MermaidCodeBlock = CodeBlock.extend({
               markdownit.block.ruler.before('fence', 'mermaid_container', mermaidContainerRule, {
                 alt: ['paragraph', 'reference', 'blockquote', 'list'],
               });
+              markdownit.core.ruler.after('block', 'mermaid_fence', mermaidFenceRule);
             }
           },
           updateDOM(element: HTMLElement) {
@@ -427,14 +495,21 @@ export const MermaidCodeBlock = CodeBlock.extend({
   },
 
   addInputRules() {
+    // Typing :::mermaid or ```mermaid and Enter (or a space) starts an empty
+    // diagram with that fence. These come first so they win over the plain
+    // ``` rule.
     return [
-      ...(this.parent?.() ?? []),
-      // Typing :::mermaid and Enter (or a space) starts an empty diagram.
       textblockTypeInputRule({
         find: /^:::mermaid[\s\n]$/i,
         type: this.type,
-        getAttributes: () => ({ language: 'mermaid' }),
+        getAttributes: () => ({ language: 'mermaid', fence: ':::' }),
       }),
+      textblockTypeInputRule({
+        find: /^```mermaid[\s\n]$/i,
+        type: this.type,
+        getAttributes: () => ({ language: 'mermaid', fence: '```' }),
+      }),
+      ...(this.parent?.() ?? []),
     ];
   },
 });

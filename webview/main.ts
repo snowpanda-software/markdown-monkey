@@ -1,6 +1,7 @@
 import { createEditor, ensureTrailingNewline, getMarkdown as serialize } from './editor';
 import { buildToolbar } from './toolbar';
 import { parseDiagram, serializeDiagram } from './diagrams';
+import { setMermaidSyntax } from './mermaid';
 import type { ImageHost, InsertedImage } from './image';
 
 interface VsCodeApi {
@@ -80,6 +81,15 @@ window.addEventListener('message', (event: MessageEvent) => {
   if (message?.type === 'images') {
     pendingImageRequests.get(message.id)?.resolve(message.images ?? []);
     pendingImageRequests.delete(message.id);
+    return;
+  }
+  if (message?.type === 'settings') {
+    setMermaidSyntax(message.mermaidSyntax);
+    // A changed setting is applied to the open document straight away (it is
+    // sent before the document on load, so a file is not changed by opening it).
+    if (loaded) {
+      vscode.postMessage({ type: 'edit', text: ensureTrailingNewline(getMarkdown()) });
+    }
     return;
   }
   if (message?.type !== 'update') {

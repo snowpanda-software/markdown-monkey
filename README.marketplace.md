@@ -46,7 +46,7 @@ Mermaid diagrams are drawn in place of their source. Flowcharts and entity relat
 
 - The first edit rewrites the whole file in the editor's markdown style, so unusual formatting (such as `*` list markers) is normalized.
 - Markdown has no underline or color syntax, so these are saved as inline HTML (`<u>`, `<span style="color: …">`). GitHub doesn't show text colors.
-- Mermaid diagrams are saved as `:::mermaid` blocks. GitHub only draws ```` ```mermaid ```` blocks.
+- Mermaid diagrams keep their ```` ```mermaid ```` or `:::mermaid` (Azure DevOps) form. To save them all one way, set `markdownmonkey.mermaidSyntax` or run **Markdown Monkey: Set Mermaid Diagram Syntax**.
 
 ## More
 

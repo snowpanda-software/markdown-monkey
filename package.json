@@ -51,6 +51,11 @@
         "title": "Open Markdown Source",
         "category": "Markdown Monkey",
         "icon": "$(code)"
+      },
+      {
+        "command": "markdownmonkey.setMermaidSyntax",
+        "title": "Set Mermaid Diagram Syntax",
+        "category": "Markdown Monkey"
       }
     ],
     "menus": {
@@ -73,6 +78,27 @@
           "group": "navigation"
         }
       ]
+    },
+    "configuration": {
+      "title": "Markdown Monkey",
+      "properties": {
+        "markdownmonkey.mermaidSyntax": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "backticks",
+            "colons"
+          ],
+          "default": "auto",
+          "scope": "resource",
+          "enumDescriptions": [
+            "Keep each diagram as it is written. New diagrams match the other diagrams in the file, or use ```mermaid if there are none.",
+            "Save every diagram as a ```mermaid fenced block (GitHub, GitLab, the VS Code preview and most other tools).",
+            "Save every diagram as a :::mermaid block closed by ::: (Azure DevOps wikis)."
+          ],
+          "markdownDescription": "How Mermaid diagrams are saved. Changing it rewrites the diagrams in files open in the editor. Use the **Markdown Monkey: Set Mermaid Diagram Syntax** command to switch quickly."
+        }
+      }
     }
   },
   "scripts": {

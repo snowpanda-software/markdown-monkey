@@ -11,7 +11,7 @@ A simple WYSIWYG markdown editor extension for Visual Studio Code. Open any `.md
 - Quotes, code blocks and horizontal rules
 - Tables: insert, add/remove rows and columns, saved as GitHub-flavored markdown tables
 - Collapsible sections (expand/collapse), saved as `<details>` / `<summary>`
-- Mermaid diagrams: `:::mermaid` blocks are drawn as diagrams; flowcharts and entity relationship diagrams can be edited visually, and any diagram's source can be edited with a live preview
+- Mermaid diagrams: ```` ```mermaid ```` and `:::mermaid` blocks are drawn as diagrams; flowcharts and entity relationship diagrams can be edited visually, and any diagram's source can be edited with a live preview
 - Table of contents: generated from the headings and kept up to date, saved as a linked list between `<!-- toc -->` markers
 - Images: drag and drop, paste, or pick one with the **🖼 Image** button; shown inline and saved to an `assets` folder next to the note
 - Links (toolbar or `Ctrl/Cmd+K`; `Ctrl/Cmd+click` opens a link)
@@ -63,16 +63,29 @@ Any **markdown** content.
 
 ### Mermaid diagrams
 
-The **◇ Diagram** button inserts a sample [Mermaid](https://mermaid.js.org)flowchart; typing `:::mermaid` on a new line and pressing `Enter` starts an empty one. A diagram is saved as a `:::mermaid` block closed by `:::`:
+The **◇ Diagram** button inserts a sample [Mermaid](https://mermaid.js.org) flowchart; typing ```` ```mermaid ```` or `:::mermaid` on a new line and pressing `Enter` starts an empty one. Diagrams are read and saved in either of two forms:
 
-```markdown
+````markdown
+```mermaid
+flowchart TD
+  A[Start] --> B[End]
+```
+
 :::mermaid
 flowchart TD
   A[Start] --> B[End]
 :::
-```
+````
 
-GitHub-style ```` ```mermaid ```` fenced blocks in existing files are shown as diagrams too, and are rewritten in the `:::mermaid` form the next time the file is saved from the editor. Note that GitHub itself only draws ```` ```mermaid ````blocks, so on [github.com](http://github.com) a `:::mermaid` block shows as plain text.
+The ```` ``` ```` form is what GitHub, GitLab, the VS Code preview and most tools draw; Azure DevOps wikis use the `:::` form. The `markdownmonkey.mermaidSyntax` setting picks how diagrams are saved:
+
+| Value | Saved as |
+| --- | --- |
+| `auto` (default) | Each diagram keeps the form it was written in. New diagrams match the file's other diagrams, or use ```` ``` ```` if there are none. |
+| `backticks` | Every diagram as ```` ```mermaid ````. |
+| `colons` | Every diagram as `:::mermaid`. |
+
+Run **Markdown Monkey: Set Mermaid Diagram Syntax** from the Command Palette to switch it for the workspace (put it in `.vscode/settings.json` to share it with the repo, e.g. `"markdownmonkey.mermaidSyntax": "colons"` for an Azure DevOps wiki). Changing it rewrites the diagrams in files open in the editor; other files are converted the next time they are edited there.
 
 The editor shows the drawing and hides the source. Hover a diagram for two buttons: **&lt;/&gt; Source** edits the source, with the drawing updating underneath as you type (mistakes show an error message instead of the drawing), and **✎ Edit** opens the visual editor. Mermaid is only loaded once a document has a diagram.
 
@@ -84,7 +97,7 @@ Flowcharts (`flowchart` / `graph`) and entity relationship diagrams (`erDiagram`
 - **+ Node** / **+ Entity** adds one, **+ Linked node** / **+ Related entity**adds one already connected to the selection, and **⤳ Connect** (or `C`) links two by clicking them in turn. `Del` deletes the selection.
 - Flowcharts: edit node labels, shapes, ids and subgraphs, link labels, ends and line styles, and the layout direction.
 - ER diagrams: edit entity names and display names, attributes (type, name, PK/FK/UK, comment), and each relationship's cardinality on both sides, identifying (solid) or non-identifying (dashed) line, and label.
-- The editor has its own undo/redo. **Done** (`Ctrl+Enter`) writes the changes back to the `:::mermaid` source as one undoable edit; **Cancel**discards them; **&lt;/&gt; Edit source** switches to the text.
+- The editor has its own undo/redo. **Done** (`Ctrl+Enter`) writes the changes back to the diagram's source as one undoable edit; **Cancel**discards them; **&lt;/&gt; Edit source** switches to the text.
 
 The source is rewritten in a tidy form when visual changes are saved: node and entity declarations first, then links. Lines the visual editor doesn't understand (`classDef`, `style`, `click`, comments, newer syntax) are kept as written. Other diagram types (sequence, class, state, …) are edited as source.
 

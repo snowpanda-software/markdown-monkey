@@ -52,6 +52,11 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
       void panel.webview.postMessage({ type: 'update', text: normalizeEol(document.getText()) });
     };
 
+    const sendSettings = () => {
+      const config = vscode.workspace.getConfiguration('markdownmonkey', document.uri);
+      void panel.webview.postMessage({ type: 'settings', mermaidSyntax: config.get('mermaidSyntax', 'auto') });
+    };
+
     // Answers an image request; the webview inserts whatever comes back.
     const reply = (id: number, work: () => Promise<InsertedImage[]>) => {
       work().then(
@@ -81,10 +86,16 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
         }
         sendDocument();
       }),
+      vscode.workspace.onDidChangeConfiguration((e) => {
+        if (e.affectsConfiguration('markdownmonkey.mermaidSyntax', document.uri)) {
+          sendSettings();
+        }
+      }),
       panel.onDidChangeViewState(trackActive),
       panel.webview.onDidReceiveMessage(async (message: WebviewMessage) => {
         switch (message.type) {
           case 'ready':
+            sendSettings();
             sendDocument();
             break;
           case 'edit':

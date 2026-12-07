@@ -39,7 +39,7 @@ export function createEditor(element: HTMLElement, onUpdate: () => void, options
       StarterKit.configure({
         heading: { levels: [1, 2, 3, 4, 5, 6] },
         link: { openOnClick: false, autolink: true },
-        // Replaced by MermaidCodeBlock, which saves diagrams as :::mermaid.
+        // Replaced by MermaidCodeBlock, which also handles :::mermaid diagrams.
         codeBlock: false,
       }),
       MermaidCodeBlock,

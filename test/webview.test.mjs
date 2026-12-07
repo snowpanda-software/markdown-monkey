@@ -56,7 +56,7 @@ console.log('hi');
 [A link](https://example.com)
 `;
 
-const executablePath = ['/opt/pw-browsers/chromium-1243/chrome-linux/chrome', '/opt/pw-browsers/chromium']
+const executablePath = [process.env.CHROME_PATH, '/opt/pw-browsers/chromium-1243/chrome-linux/chrome', '/opt/pw-browsers/chromium']
   .find((p) => existsSync(p));
 const browser = await chromium.launch(executablePath ? { executablePath } : {});
 const page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
@@ -496,10 +496,25 @@ await test('invalid mermaid shows an error instead of a diagram', async () => {
   assert.match(await page.textContent('#editor .mermaid-error'), /Diagram error/);
 });
 
-await test('```mermaid fences are read as diagrams and saved as :::mermaid', async () => {
-  await page.evaluate(() => window.__markdownmonkey.editor.commands.setContent('```mermaid\nflowchart LR\n  A --> B\n```\n\nText', { emitUpdate: false }));
-  assert.equal((await md()).trim(), ':::mermaid\nflowchart LR\n  A --> B\n:::\n\nText');
-  assert.equal(await page.locator('#editor pre.mermaid-source').count(), 1);
+const setSyntax = (value) => page.evaluate((v) => {
+  window.postMessage({ type: 'settings', mermaidSyntax: v }, '*');
+  return new Promise((resolve) => setTimeout(resolve, 20));
+}, value);
+const mixed = '```mermaid\nflowchart LR\n  A --> B\n```\n\n:::mermaid\nflowchart LR\n  C --> D\n:::\n\nText';
+
+await test('```mermaid fences are read as diagrams and each diagram keeps its fence', async () => {
+  await page.evaluate((t) => window.__markdownmonkey.editor.commands.setContent(t, { emitUpdate: false }), mixed);
+  assert.equal((await md()).trim(), mixed);
+  assert.equal(await page.locator('#editor pre.mermaid-source').count(), 2);
+});
+
+await test('the mermaidSyntax setting saves every diagram in one form', async () => {
+  await setSyntax('colons');
+  assert.equal((await md()).trim(), ':::mermaid\nflowchart LR\n  A --> B\n:::\n\n:::mermaid\nflowchart LR\n  C --> D\n:::\n\nText');
+  await setSyntax('backticks');
+  assert.equal((await md()).trim(), '```mermaid\nflowchart LR\n  A --> B\n```\n\n```mermaid\nflowchart LR\n  C --> D\n```\n\nText');
+  await setSyntax('auto');
+  assert.equal((await md()).trim(), mixed);
 });
 
 await test('other code blocks still use ``` fences', async () => {
@@ -520,6 +535,34 @@ await test('typing :::mermaid starts a diagram', async () => {
   await page.waitForTimeout(400);
 });
 
+await test('typing ```mermaid starts a ``` diagram', async () => {
+  await page.evaluate(() => {
+    const { editor } = window.__markdownmonkey;
+    editor.commands.setContent('', { emitUpdate: false });
+    editor.commands.focus();
+  });
+  await page.keyboard.type('```mermaid\nflowchart LR\n  X --> Y');
+  assert.equal((await md()).trim(), '```mermaid\nflowchart LR\n  X --> Y\n```');
+  await page.waitForTimeout(400);
+});
+
+await test('new diagrams follow the document\'s diagrams, or the setting', async () => {
+  const insert = (text) => page.evaluate((t) => {
+    const { editor } = window.__markdownmonkey;
+    editor.commands.setContent(t, { emitUpdate: false });
+    editor.commands.setTextSelection(6);
+  }, text);
+  await insert('Intro\n\n:::mermaid\nflowchart LR\n  A --> B\n:::');
+  await page.click('button[title="Insert Mermaid diagram"]');
+  assert.match(await md(), /^Intro\n\n:::mermaid\nflowchart TD\n[\s\S]*\n:::\n\n:::mermaid\n/);
+  await setSyntax('colons');
+  await insert('Intro');
+  await page.click('button[title="Insert Mermaid diagram"]');
+  await setSyntax('auto');
+  assert.match(await md(), /^Intro\n\n:::mermaid\nflowchart TD\n[\s\S]*\n:::$/);
+  await page.waitForTimeout(400);
+});
+
 await test('the toolbar inserts a sample diagram', async () => {
   await page.evaluate(() => {
     const { editor } = window.__markdownmonkey;
@@ -527,7 +570,7 @@ await test('the toolbar inserts a sample diagram', async () => {
     editor.commands.setTextSelection(6);
   });
   await page.click('button[title="Insert Mermaid diagram"]');
-  assert.match(await md(), /^Intro\n\n:::mermaid\nflowchart TD\n[\s\S]*\n:::$/);
+  assert.match(await md(), /^Intro\n\n```mermaid\nflowchart TD\n[\s\S]*\n```$/);
   await page.waitForSelector('#editor .mermaid-diagram svg', { timeout: 15000 });
   await page.screenshot({ path: join(outDir, 'mermaid.png') });
   await page.waitForTimeout(400);
